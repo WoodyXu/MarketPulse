@@ -767,3 +767,8 @@
 - Verified a second read of both tables yielded zero creates and zero changes after accounting for Base numeric precision. The generated default Table with ten blank rows remains separate.
 - Cached stock names from the existing local dashboard. Offline HTML matches the prior dashboard except for generation time. Added projection, cache, date uniqueness, schema and precision tests.
 - Final verification passed 73 tests, including read-only preview. Regenerated the local capital HTML from SQLite without fetching.
+
+## 2026-12-26 - Feishu data storage only
+
+- Removed the two capital-market dashboards and confirmed zero dashboards remain. Both data tables retained their revision and row counts (4,124 and 4,261).
+- Removed dashboard provisioning and chart_start from the setup interface. Added a regression test limiting setup to table creation and field checks. Local HTML and the nightly data sync are unchanged.

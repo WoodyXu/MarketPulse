@@ -46,7 +46,7 @@ Default HTML output:
 - The CLI uses stock_names.py for local cached Top 5 labels. --preview-feishu opens SQLite read-only. --sync-feishu publishes after rendering HTML. Both switches use data/feishu.json, excluded from Git.
 - feishu_tables.py maps SQLite inputs and the same calculated chart series to 沪深每日数据 and 指数每日数据. The latter pivots 11 series by date to preserve distinct exchange calendars. Raw OHLCV history remains local.
 - feishu.py uses the current lark-cli user, validates field types, pages through records and compares non-null fields by trading date. It rejects duplicate dates, tolerates numeric rounding at 1e-14 relative precision, and writes batches of up to 200. There is no reverse sync or deletion. Run one writer at a time.
-- feishu_setup.py provisions missing named tables, dashboards and line charts. Charts group by date ascending with MAX on one row per day, excluding missing values. Existing chart customizations survive setup.
+- feishu_setup.py creates missing data tables and checks field names. Feishu only stores data. Neither setup nor scheduled synchronization manages dashboards. Local HTML rendering remains independent.
 - Feishu is independent of WeChat staging and the separately maintained Beijing property Base.
 
 ### `src/beijing_real_estate_market_pulse.py`

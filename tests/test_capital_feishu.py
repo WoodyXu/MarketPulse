@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from src import security_market_pulse as capital
 from src.capital_market.feishu import Base, changes
-from src.capital_market.feishu_setup import chart_config
+from src.capital_market.feishu_setup import provision
 from src.capital_market.feishu_tables import (
     CONCENTRATION, DATE, INDICES, MARKET, RATIO, SPREAD, TURNOVER,
     field_schema, project_tables, table_columns,
@@ -56,13 +56,24 @@ class CapitalFeishuTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "日期重复"):
                 base.read_table(MARKET, [DATE, RATIO])
 
-    def test_chart_and_table_contract(self):
+    def test_setup_only_creates_missing_data_tables(self):
         columns = table_columns()
         self.assertEqual(len(columns[INDICES]), 34)
         self.assertTrue(field_schema(RATIO)["style"]["percentage"])
-        config = chart_config(MARKET, RATIO, 1767196800000)
-        self.assertEqual(config["filter"]["conditions"][0]["value"], ["ExactDate", 1767110400000])
-        self.assertEqual(config["group_by"][0]["sort"]["order"], "asc")
+        base = Base("test")
+        responses = [
+            {"tables": [{"name": MARKET}]},
+            {"fields": [field_schema(name) for name in columns[MARKET]]},
+            {},
+            {"fields": [field_schema(name) for name in columns[INDICES]]},
+        ]
+        with patch.object(base, "call", side_effect=responses) as request:
+            provision(base)
+        self.assertEqual(
+            [call.args[0] for call in request.call_args_list],
+            ["table-list", "field-list", "table-create", "field-list"],
+        )
+        self.assertEqual(request.call_args_list[2].args[2], INDICES)
 
     def test_stock_name_cache_survives_unavailable_provider(self):
         from src.capital_market.stock_names import apply_stock_names
