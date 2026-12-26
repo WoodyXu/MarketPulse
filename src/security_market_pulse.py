@@ -46,6 +46,8 @@ except ImportError:
 LOGGER = logging.getLogger(__name__)
 YUAN_PER_100M = 100_000_000
 HS300_NAME = "A股-沪深300"
+SHANGHAI_INDEX_NAME = "A股-上证指数"
+CHINEXT_INDEX_NAME = "A股-创业板指"
 
 
 def parse_args():
@@ -532,6 +534,46 @@ def load_index_chart_data(conn: sqlite3.Connection, start_date: str) -> list[dic
     return output
 
 
+def load_shanghai_chinext_close_spread_data(
+    conn: sqlite3.Connection,
+    start_date: str,
+) -> list[dict]:
+    shanghai_code = index_dict.get(SHANGHAI_INDEX_NAME)
+    chinext_code = index_dict.get(CHINEXT_INDEX_NAME)
+    if not shanghai_code or not chinext_code:
+        raise RuntimeError("未在 config/index_code.py 中找到上证指数或创业板指")
+
+    rows = conn.execute(
+        """
+        SELECT
+            shanghai.trade_date,
+            shanghai.close AS shanghai_close,
+            chinext.close AS chinext_close
+        FROM index_daily_data shanghai
+        INNER JOIN index_daily_data chinext
+          ON chinext.trade_date = shanghai.trade_date
+         AND chinext.index_code = ?
+         AND chinext.close IS NOT NULL
+         AND chinext.data_status = 'complete'
+        WHERE shanghai.index_code = ?
+          AND shanghai.trade_date >= ?
+          AND shanghai.close IS NOT NULL
+          AND shanghai.data_status = 'complete'
+        ORDER BY shanghai.trade_date
+        """,
+        (chinext_code, shanghai_code, start_date),
+    ).fetchall()
+    return [
+        {
+            "date": row["trade_date"],
+            "shanghaiClose": round(float(row["shanghai_close"]), 4),
+            "chiNextClose": round(float(row["chinext_close"]), 4),
+            "value": round(float(row["shanghai_close"]) - float(row["chinext_close"]), 4),
+        }
+        for row in rows
+    ]
+
+
 def load_turnover_chart_data(conn: sqlite3.Connection, start_date: str) -> list[dict]:
     hs300_code = index_dict.get(HS300_NAME)
     if not hs300_code:
@@ -661,6 +703,7 @@ def build_dashboard_payload(conn: sqlite3.Connection, start_date: str) -> dict:
         "generatedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "startDate": start_date,
         "indexDeviation": load_index_chart_data(conn, start_date),
+        "shanghaiChiNextCloseSpread": load_shanghai_chinext_close_spread_data(conn, start_date),
         "turnover": load_turnover_chart_data(conn, start_date),
         "margin": load_margin_chart_data(conn, start_date),
         "topConcentration": load_top_concentration_data(conn, start_date),
@@ -987,6 +1030,7 @@ HTML_TEMPLATE = """<!doctype html>
       <button class="tab-button" type="button" data-tab="marginPanel" aria-selected="false">融资余额与流通市值占比</button>
       <button class="tab-button" type="button" data-tab="turnoverPanel" aria-selected="false">沪深成交金额</button>
       <button class="tab-button" type="button" data-tab="topConcentrationPanel" aria-selected="false">沪深成交集中度</button>
+      <button class="tab-button" type="button" data-tab="shanghaiChiNextCloseSpreadPanel" aria-selected="false">老登小登差</button>
     </nav>
 
     <div class="tab-panel active index-panel" id="indexPanel"></div>
@@ -1036,6 +1080,17 @@ HTML_TEMPLATE = """<!doctype html>
           <div class="chart-latest"></div>
         </div>
         <div class="top-stock-grid" id="topStockTables"></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="shanghaiChiNextCloseSpreadPanel">
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">上证指数-创业板指</h2>
+          <div class="chart-latest" id="shanghaiChiNextCloseSpreadLatest"></div>
+        </div>
+        <div class="chart" id="shanghaiChiNextCloseSpreadChart"></div>
+        <div class="legend" id="shanghaiChiNextCloseSpreadLegend"></div>
       </div>
     </div>
   </main>
@@ -1597,6 +1652,30 @@ HTML_TEMPLATE = """<!doctype html>
       renderTopStockTables();
     }
 
+    function renderShanghaiChiNextCloseSpreadChart() {
+      if (renderedTabs.has("shanghaiChiNextCloseSpread")) return;
+      renderedTabs.add("shanghaiChiNextCloseSpread");
+      const points = (payload.shanghaiChiNextCloseSpread || []).map(row => ({
+        date: row.date,
+        value: Number(row.value),
+        shanghaiClose: Number(row.shanghaiClose),
+        chiNextClose: Number(row.chiNextClose)
+      })).filter(point => Number.isFinite(point.value));
+      renderLineChart({
+        containerId: "shanghaiChiNextCloseSpreadChart",
+        legendId: "shanghaiChiNextCloseSpreadLegend",
+        latestId: "shanghaiChiNextCloseSpreadLatest",
+        title: "上证指数-创业板指",
+        series: [
+          { name: "上证指数-创业板指", color: "#00754A", points }
+        ],
+        leftFormat: value => fmtNumber(value, 0),
+        referenceLines: [0],
+        tooltip: (date, rows) => `<strong>${date}</strong>差值：${fmtNumber(rows[0]?.value || 0, 2)} 点<br>上证指数：${fmtNumber(rows[0]?.shanghaiClose || 0, 2)}<br>创业板指：${fmtNumber(rows[0]?.chiNextClose || 0, 2)}`,
+        latestText: (date, rows) => `${date}　差值 ${fmtNumber(rows[0]?.value || 0, 2)} 点`
+      });
+    }
+
     function renderTab(tabId) {
       if (tabId === "indexPanel") {
         renderIndexCharts();
@@ -1606,6 +1685,8 @@ HTML_TEMPLATE = """<!doctype html>
         renderTurnoverChart();
       } else if (tabId === "topConcentrationPanel") {
         renderTopConcentrationChart();
+      } else if (tabId === "shanghaiChiNextCloseSpreadPanel") {
+        renderShanghaiChiNextCloseSpreadChart();
       }
     }
 

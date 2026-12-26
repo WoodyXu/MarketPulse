@@ -747,3 +747,9 @@
 - Confirmed current SQLite database path is `data/market_data.sqlite` and includes the tables required by the existing dashboards.
 - Confirmed current test entry is `python3 -m pytest`; the user ran validation and reported it passed.
 - No code changes were made during step 1. The next implementation step must not start until explicitly requested.
+
+# 2026-07-02
+
+- Added the HTML-only capital-market indicator `shanghaiChiNextCloseSpread` ("老登小登差"), calculated from matching complete `sh000001` and `sz399006` closes already stored in `index_daily_data`.
+- Added the "老登小登差" HTML tab with the line-chart title "上证指数-创业板指", zero reference line, and close/spread tooltip details.
+- Kept index fetching, SQLite schema, cloud-function whitelist, and mini program behavior unchanged.

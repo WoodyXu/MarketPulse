@@ -20,6 +20,7 @@ Top-level fields:
 | `generatedAt` | string | `build_dashboard_payload()` | Metadata only |
 | `startDate` | string | Caller argument | Metadata only |
 | `indexDeviation` | array | `load_index_chart_data()` | `ashare.indexDeviation` |
+| `shanghaiChiNextCloseSpread` | array | `load_shanghai_chinext_close_spread_data()` | HTML only |
 | `turnover` | array | `load_turnover_chart_data()` | `ashare.turnover` |
 | `margin` | array | `load_margin_chart_data()` | `ashare.margin` |
 | `topConcentration` | object | `load_top_concentration_data()` | `ashare.topConcentration` |
@@ -37,6 +38,19 @@ Array element fields:
 | `close` | number | `index_daily_data.close` | Rounded to 4 decimals. |
 | `ma60` | number | 60-day rolling average of `close` | Rounded to 4 decimals. Rows exist only after enough MA60 data. |
 | `deviation` | number | `(close - ma60) / ma60` | Rounded to 6 decimals. |
+
+### `shanghaiChiNextCloseSpread`
+
+Used only by the capital market HTML "老登小登差" tab. It is not exposed by the mini program cloud-function section whitelist.
+
+Array element fields:
+
+| Field | Type | Source | Notes |
+|---|---|---|---|
+| `date` | string | Matching `index_daily_data.trade_date` values | Format: `YYYY-MM-DD`; both indices must have complete closes. |
+| `shanghaiClose` | number | `index_daily_data.close` for `sh000001` | Rounded to 4 decimals. |
+| `chiNextClose` | number | `index_daily_data.close` for `sz399006` | Rounded to 4 decimals. |
+| `value` | number | `shanghaiClose - chiNextClose` | Rounded to 4 decimals; unit is index points. |
 
 ### `margin`
 
@@ -190,4 +204,3 @@ These section names are the only first-version mini program sections implied by 
 | `beijing` | `lianjiaDeals` | `lianjiaDealsByWeekday` |
 | `beijing` | `onlineSignings` | `dailyOnlineSignings`, `monthlyOnlineSignings` |
 | `beijing` | `credit` | `creditYoy`, `loanNetIncreaseByMonth`, `totalLoanNetIncreaseByMonth` |
-

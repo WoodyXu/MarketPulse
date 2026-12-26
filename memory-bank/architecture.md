@@ -26,6 +26,7 @@ Current payload fields:
 - `generatedAt`
 - `startDate`
 - `indexDeviation`
+- `shanghaiChiNextCloseSpread` (HTML-only; not exposed by the mini program section whitelist)
 - `turnover`
 - `margin`
 - `topConcentration`

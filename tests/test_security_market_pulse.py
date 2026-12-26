@@ -9,11 +9,34 @@ from src.security_market_pulse import (
     generate_html,
     get_pending_ashare_market_dates,
     init_db,
+    load_shanghai_chinext_close_spread_data,
     upsert_ashare_market_record,
 )
 
 
 class SecurityMarketPulseTest(unittest.TestCase):
+    def test_shanghai_chinext_close_spread_uses_complete_matching_dates(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            conn = init_db(str(Path(tmpdir) / "market_data.sqlite"))
+            try:
+                seed_spread_index_rows(conn)
+
+                points = load_shanghai_chinext_close_spread_data(conn, "2024-01-02")
+
+                self.assertEqual(
+                    points,
+                    [
+                        {
+                            "date": "2024-01-02",
+                            "shanghaiClose": 3000.1235,
+                            "chiNextClose": 3100.9877,
+                            "value": -100.8642,
+                        }
+                    ],
+                )
+            finally:
+                conn.close()
+
     def test_pending_dates_merge_null_rows_and_dates_after_latest(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             conn = init_db(str(Path(tmpdir) / "market_data.sqlite"))
@@ -98,12 +121,17 @@ class SecurityMarketPulseTest(unittest.TestCase):
 
                 payload = build_dashboard_payload(conn, "2024-01-01")
                 self.assertGreater(len(payload["indexDeviation"]), 0)
+                self.assertEqual(len(payload["shanghaiChiNextCloseSpread"]), 2)
                 self.assertEqual(len(payload["turnover"]), 2)
                 self.assertEqual(payload["margin"][0]["marginToMarketCap"], 0.01)
 
                 output_path = generate_html(payload, tmpdir, "dashboard.html")
                 self.assertTrue(output_path.exists())
-                self.assertIn("市场脉搏", output_path.read_text(encoding="utf-8"))
+                html_text = output_path.read_text(encoding="utf-8")
+                self.assertIn("市场脉搏", html_text)
+                self.assertIn("老登小登差", html_text)
+                self.assertIn("上证指数-创业板指", html_text)
+                self.assertIn('renderShanghaiChiNextCloseSpreadChart()', html_text)
             finally:
                 conn.close()
 
@@ -124,6 +152,33 @@ def seed_index_rows(conn: sqlite3.Connection):
                 """,
                 (index_name, index_code, trade_date, close, close, close, close, close, close),
             )
+    seed_spread_index_rows(conn)
+
+
+def seed_spread_index_rows(conn: sqlite3.Connection):
+    rows = [
+        ("A股-上证指数", "sh000001", "2024-01-01", 3000.0, "complete"),
+        ("A股-创业板指", "sz399006", "2024-01-01", 2900.0, "complete"),
+        ("A股-上证指数", "sh000001", "2024-01-02", 3000.12345, "complete"),
+        ("A股-创业板指", "sz399006", "2024-01-02", 3100.98765, "complete"),
+        ("A股-上证指数", "sh000001", "2024-01-03", 3200.0, "complete"),
+        ("A股-创业板指", "sz399006", "2024-01-03", 3000.0, "partial"),
+        ("A股-上证指数", "sh000001", "2024-01-04", 3300.0, "complete"),
+    ]
+    conn.executemany(
+        """
+        INSERT INTO index_daily_data (
+            index_name, index_code, market_type, trade_date,
+            open, close, high, low, volume, amount,
+            data_source, data_status, created_at, updated_at
+        )
+        VALUES (?, ?, 'A股', ?, ?, ?, ?, ?, 1, 1, 'test', ?, 'now', 'now')
+        """,
+        [
+            (index_name, index_code, trade_date, close, close, close, close, data_status)
+            for index_name, index_code, trade_date, close, data_status in rows
+        ],
+    )
 
 
 if __name__ == "__main__":

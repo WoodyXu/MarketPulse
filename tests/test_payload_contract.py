@@ -17,6 +17,7 @@ ASHARE_TOP_LEVEL_FIELDS = {
     "generatedAt",
     "startDate",
     "indexDeviation",
+    "shanghaiChiNextCloseSpread",
     "turnover",
     "margin",
     "topConcentration",
@@ -61,6 +62,12 @@ class PayloadContractTest(unittest.TestCase):
         self.assertEqual(
             set(payload["indexDeviation"][0]),
             {"date", "series", "close", "ma60", "deviation"},
+        )
+
+        self.assertGreater(len(payload["shanghaiChiNextCloseSpread"]), 0)
+        self.assertEqual(
+            set(payload["shanghaiChiNextCloseSpread"][0]),
+            {"date", "shanghaiClose", "chiNextClose", "value"},
         )
 
         self.assertGreater(len(payload["margin"]), 0)
@@ -129,7 +136,12 @@ class PayloadContractTest(unittest.TestCase):
 
 
 def seed_index_rows(conn: sqlite3.Connection) -> None:
-    for index_name, index_code in [("A股-沪深300", "sh000300"), ("A股-测试指数", "sh000000")]:
+    for index_name, index_code in [
+        ("A股-沪深300", "sh000300"),
+        ("A股-测试指数", "sh000000"),
+        ("A股-上证指数", "sh000001"),
+        ("A股-创业板指", "sz399006"),
+    ]:
         for day in range(70):
             trade_date = (date(2024, 1, 1) + timedelta(days=day)).strftime("%Y-%m-%d")
             close = 3000 + day
