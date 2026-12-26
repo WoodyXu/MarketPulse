@@ -2,7 +2,7 @@
 
 ## Current system
 
-MarketPulse is currently a local Python data and static HTML dashboard project. The existing system reads from a local SQLite database, optionally fetches missing A-share data from external sources, builds dashboard payload dictionaries, and injects those payloads into static HTML templates embedded in the Python scripts.
+MarketPulse is currently a local Python data and static HTML dashboard project. The existing system reads from a local SQLite database, optionally fetches missing A-share data from external sources, builds dashboard payload dictionaries, and injects those payloads into static HTML templates (capital market uses a standalone HTML file).
 
 The WeChat mini program work now has a native mini program implementation under `miniprogram/`, with first-version login gating implemented on the home, capital market, and Beijing real estate pages. The shared request/cache utility layer is implemented, and both board pages use it for section-level tab loading. A centralized ECharts option construction layer under `miniprogram/utils/echarts-option.js` owns chart semantics and formatting. The capital market page renders the first-version capital market charts and recent Top5 stock tables; the Beijing real estate page renders real estate and resident-credit charts. Both board pages support section-scoped pull-to-refresh, explicit error states, and retry. All three pages expose fixed page-level share entries. End-to-end acceptance coverage verifies that one SQLite source produces identical HTML payloads and staged JSON, that the cloud function crops those payloads without changing business meaning, and that page render state preserves returned values. Mobile compatibility acceptance covers 320 px and 390 px equivalent widths, horizontal tab/table reachability, bounded chart containers, loading/error states, and real-device debugging. Pre-release security acceptance protects private configuration, databases, generated full payloads, the mini program package boundary, and cloud function response fields through explicit ignore rules and regression tests. Delivery documentation now defines the empty-environment payload generation, upload, cloud deployment, authenticated invocation, local debugging, preview, acceptance, and known-limitations workflow. WeChat Developer Tools opens from the repository root through `project.config.json`; local AppID/tool settings live in ignored `project.private.config.json`. The mini program continues to reuse the existing payload builders and `getDashboardSection` rather than rewriting data collection or calculation logic. Existing HTML output paths and template behavior remain unchanged.
 
@@ -10,7 +10,13 @@ The WeChat mini program work now has a native mini program implementation under 
 
 ### `src/security_market_pulse.py`
 
-Capital market dashboard script. It owns the A-share SQLite schema initialization, optional market data updates, dashboard payload generation, and static HTML rendering.
+Capital market CLI and shared payload entry point. The implementation lives in src/capital_market:
+
+- repository.py manages SQLite tables, pending dates and upserts. paths.py resolves paths from the repository root.
+- updates.py coordinates the existing market_daily_info providers and writes through the repository.
+- indicators.py reads SQLite and computes existing chart series. The CLI injects a code-only name resolver for --skip-fetch.
+- render.py injects the payload into dashboard.html. The mini program still uses the same builder and whitelist.
+- Beijing housing is maintained separately in Feishu. Its legacy scripts are outside the capital workflow.
 
 Key responsibilities:
 
@@ -26,7 +32,7 @@ Current payload fields:
 - `generatedAt`
 - `startDate`
 - `indexDeviation`
-- `shanghaiChiNextCloseSpread` (HTML-only; not exposed by the mini program section whitelist)
+- `shanghaiChiNextCloseSpread` (HTML and Feishu; not exposed by the mini program section whitelist)
 - `turnover`
 - `margin`
 - `topConcentration`
@@ -34,6 +40,14 @@ Current payload fields:
 Default HTML output:
 
 - `security_market_pulse/index.html`
+
+### Capital market Feishu publishing
+
+- The CLI uses stock_names.py for local cached Top 5 labels. --preview-feishu opens SQLite read-only. --sync-feishu publishes after rendering HTML. Both switches use data/feishu.json, excluded from Git.
+- feishu_tables.py maps SQLite inputs and the same calculated chart series to 沪深每日数据 and 指数每日数据. The latter pivots 11 series by date to preserve distinct exchange calendars. Raw OHLCV history remains local.
+- feishu.py uses the current lark-cli user, validates field types, pages through records and compares non-null fields by trading date. It rejects duplicate dates, tolerates numeric rounding at 1e-14 relative precision, and writes batches of up to 200. There is no reverse sync or deletion. Run one writer at a time.
+- feishu_setup.py provisions missing named tables, dashboards and line charts. Charts group by date ascending with MAX on one row per day, excluding missing values. Existing chart customizations survive setup.
+- Feishu is independent of WeChat staging and the separately maintained Beijing property Base.
 
 ### `src/beijing_real_estate_market_pulse.py`
 

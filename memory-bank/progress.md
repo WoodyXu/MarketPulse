@@ -753,3 +753,17 @@
 - Added the HTML-only capital-market indicator `shanghaiChiNextCloseSpread` ("老登小登差"), calculated from matching complete `sh000001` and `sz399006` closes already stored in `index_daily_data`.
 - Added the "老登小登差" HTML tab with the line-chart title "上证指数-创业板指", zero reference line, and close/spread tooltip details.
 - Kept index fetching, SQLite schema, cloud-function whitelist, and mini program behavior unchanged.
+
+## 2026-12-26 - Capital market module split
+
+- Preserved the pre-refactor Shanghai/ChiNext spread work in 5c6b787.
+- Extracted capital-market persistence, updates, indicators, rendering and the HTML template into src/capital_market. Kept the script and payload entry points. Offline CLI runs use stock codes without querying providers.
+- All 67 existing tests passed after extraction. Beijing housing is maintained independently in Feishu, with legacy code left in place.
+
+## 2026-12-26 - Capital market Feishu publishing
+
+- Created 资本市场 in 宏观数据, referencing the Beijing daily Base layout without changing its content. Loaded 4,122 Shanghai/Shenzhen dates and 4,259 index dates from the local snapshot through 2026-12-23.
+- Provisioned 沪深市场趋势 (6 line charts) and 指数MA60偏离度 (11 line charts), starting 2026-01-01. Data views sort newest first. Checked component counts and sampled saved configurations.
+- Verified a second read of both tables yielded zero creates and zero changes after accounting for Base numeric precision. The generated default Table with ten blank rows remains separate.
+- Cached stock names from the existing local dashboard. Offline HTML matches the prior dashboard except for generation time. Added projection, cache, date uniqueness, schema and precision tests.
+- Final verification passed 73 tests, including read-only preview. Regenerated the local capital HTML from SQLite without fetching.

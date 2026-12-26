@@ -20,3 +20,4 @@ security_market_pulse/
 beijing_real_estate_market_pulse/
 PRD.md
 /project.private.config.json
+*.names.json

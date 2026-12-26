@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__TITLE__</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f2f0eb;
+      --panel: #ffffff;
+      --text: rgba(0, 0, 0, 0.87);
+      --text-soft: rgba(0, 0, 0, 0.58);
+      --accent: #00754A;
+      --accent-2: #006241;
+      --accent-3: #cba258;
+      --accent-4: #2b5148;
+      --line: #d6dbde;
+      --grid: #edebe9;
+      --shadow-sm: 0 0 0.5px rgba(0, 0, 0, 0.14), 0 1px 1px rgba(0, 0, 0, 0.24);
+      --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      letter-spacing: -0.01em;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      max-width: 2400px;
+      margin: 0 auto;
+      padding: 48px 40px 32px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--accent-2);
+    }
+    .meta {
+      display: none;
+    }
+    main {
+      max-width: 2400px;
+      margin: 0 auto;
+      padding: 0 40px 48px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 16px;
+    }
+    .tab-button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-soft);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      padding: 10px 20px;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .tab-button:hover {
+      background: rgba(0, 117, 74, 0.08);
+      color: var(--accent);
+    }
+    .tab-button[aria-selected="true"] {
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .tab-button[aria-selected="true"]:hover {
+      background: var(--accent-2);
+    }
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+    .chart-card {
+      background: var(--panel);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--grid);
+    }
+    .chart-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--accent-2);
+      margin: 0;
+    }
+    .chart-latest {
+      color: #bd3c2f;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: right;
+    }
+    .chart {
+      position: relative;
+      width: 100%;
+      height: 380px;
+    }
+    .top-stock-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .top-stock-table {
+      min-width: 0;
+      border: 1px solid var(--grid);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .top-stock-date {
+      padding: 10px 12px 4px;
+      color: #bd3c2f;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .top-stock-table table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 12px;
+    }
+    .top-stock-table th,
+    .top-stock-table td {
+      padding: 8px 10px;
+      border-top: 1px solid var(--grid);
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .top-stock-table th:first-child,
+    .top-stock-table td:first-child {
+      text-align: left;
+    }
+    .top-stock-table th {
+      color: var(--text-soft);
+      font-weight: 600;
+      background: #fafafa;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .axis text {
+      fill: var(--text-soft);
+      font-size: 12px;
+      font-weight: 400;
+    }
+    .axis line, .axis path {
+      stroke: var(--line);
+    }
+    .grid line {
+      stroke: var(--grid);
+      stroke-width: 1;
+    }
+    .reference-line {
+      stroke: rgba(0, 117, 74, 0.15);
+      stroke-width: 1;
+      stroke-dasharray: 4 4;
+    }
+    .zero-line {
+      stroke: rgba(203, 162, 88, 0.4);
+      stroke-width: 1.2;
+    }
+    .latest-guide {
+      stroke: rgba(0, 117, 74, 0.35);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 4;
+    }
+    .latest-marker {
+      fill: var(--accent);
+      stroke: #ffffff;
+      stroke-width: 2.5;
+    }
+    .latest-label {
+      fill: #bd3c2f;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .area-fill {
+      fill: url(#areaGradient);
+      opacity: 0.15;
+    }
+    .tooltip {
+      position: absolute;
+      z-index: 10;
+      pointer-events: none;
+      min-width: 240px;
+      max-width: 360px;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      font-size: 13px;
+      line-height: 1.5;
+      display: none;
+      backdrop-filter: blur(8px);
+    }
+    .tooltip strong {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: var(--accent-2);
+      font-size: 14px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--grid);
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-soft);
+      font-size: 13px;
+    }
+    .swatch {
+      width: 20px;
+      height: 4px;
+      border-radius: 999px;
+    }
+    .empty {
+      height: 200px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-soft);
+      background: var(--bg);
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      gap: 8px;
+    }
+    .empty-icon {
+      width: 48px;
+      height: 48px;
+      opacity: 0.4;
+    }
+    .index-panel .chart-card {
+      margin-bottom: 20px;
+    }
+    .index-panel .chart {
+      height: 360px;
+    }
+    @media (max-width: 768px) {
+      header { padding: 32px 20px 24px; }
+      h1 { font-size: 26px; }
+      main { padding: 0 20px 32px; }
+      .tabs { overflow-x: auto; padding-bottom: 12px; }
+      .tab-button { padding: 8px 16px; font-size: 13px; white-space: nowrap; }
+      .chart-card { padding: 16px; }
+      .chart { height: 320px; }
+      .index-panel .chart { height: 280px; }
+      .top-stock-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>资本市场脉搏</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <main>
+    <nav class="tabs" aria-label="图表分类">
+      <button class="tab-button" type="button" data-tab="indexPanel" aria-selected="true">指数 MA60 偏离度</button>
+      <button class="tab-button" type="button" data-tab="marginPanel" aria-selected="false">融资余额与流通市值占比</button>
+      <button class="tab-button" type="button" data-tab="turnoverPanel" aria-selected="false">沪深成交金额</button>
+      <button class="tab-button" type="button" data-tab="topConcentrationPanel" aria-selected="false">沪深成交集中度</button>
+      <button class="tab-button" type="button" data-tab="shanghaiChiNextCloseSpreadPanel" aria-selected="false">老登小登差</button>
+    </nav>
+
+    <div class="tab-panel active index-panel" id="indexPanel"></div>
+
+    <div class="tab-panel" id="marginPanel">
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">沪深市场融资余额</h2>
+          <div class="chart-latest" id="marginBalanceLatest"></div>
+        </div>
+        <div class="chart" id="marginBalanceChart"></div>
+        <div class="legend" id="marginBalanceLegend"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">沪深市场融资余额/流通市值</h2>
+          <div class="chart-latest" id="marginRatioLatest"></div>
+        </div>
+        <div class="chart" id="marginRatioChart"></div>
+        <div class="legend" id="marginRatioLegend"></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="turnoverPanel">
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">沪深成交金额</h2>
+          <div class="chart-latest" id="turnoverLatest"></div>
+        </div>
+        <div class="chart" id="turnoverChart"></div>
+        <div class="legend" id="turnoverLegend"></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="topConcentrationPanel">
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">Top5%成交集中度</h2>
+          <div class="chart-latest" id="topConcentrationLatest"></div>
+        </div>
+        <div class="chart" id="topConcentrationChart"></div>
+        <div class="legend" id="topConcentrationLegend"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">最近五个交易日成交金额 Top5 股票</h2>
+          <div class="chart-latest"></div>
+        </div>
+        <div class="top-stock-grid" id="topStockTables"></div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="shanghaiChiNextCloseSpreadPanel">
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">上证指数-创业板指</h2>
+          <div class="chart-latest" id="shanghaiChiNextCloseSpreadLatest"></div>
+        </div>
+        <div class="chart" id="shanghaiChiNextCloseSpreadChart"></div>
+        <div class="legend" id="shanghaiChiNextCloseSpreadLegend"></div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const payload = __PAYLOAD__;
+    const colors = ["#00754A", "#006241", "#cba258", "#2b5148", "#4a7c6f", "#8b6f4e", "#3d7a6a", "#a08040"];
+    const parseDate = value => new Date(value + "T00:00:00");
+    const fmtNumber = (value, digits = 2) => Number(value).toLocaleString("zh-CN", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+    const fmtPercent = value => (Number(value) * 100).toFixed(2) + "%";
+    const fmtPctChg = value => {
+      const number = Number(value);
+      if (!Number.isFinite(number)) return "";
+      return `${number > 0 ? "+" : ""}${number.toFixed(2)}%`;
+    };
+    const renderedTabs = new Set();
+
+    document.getElementById("meta").textContent = ``;
+
+    document.querySelectorAll(".tab-button").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".tab-button").forEach(item => item.setAttribute("aria-selected", String(item === button)));
+        document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.toggle("active", panel.id === button.dataset.tab));
+        renderTab(button.dataset.tab);
+      });
+    });
+
+    function extent(values) {
+      const nums = values.filter(value => Number.isFinite(value));
+      return nums.length ? [Math.min(...nums), Math.max(...nums)] : [0, 1];
+    }
+
+    function quantile(sorted, q) {
+      if (!sorted.length) return 0;
+      const pos = (sorted.length - 1) * q;
+      const base = Math.floor(pos);
+      const rest = pos - base;
+      if (sorted[base + 1] === undefined) return sorted[base];
+      return sorted[base] + rest * (sorted[base + 1] - sorted[base]);
+    }
+
+    function niceDomain(min, max) {
+      if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+      if (min === max) {
+        const pad = Math.abs(min || 1) * 0.1;
+        return [min - pad, max + pad];
+      }
+      const pad = (max - min) * 0.08;
+      return [min - pad, max + pad];
+    }
+
+    function domainFor(values, mode) {
+      const nums = values.filter(value => Number.isFinite(value)).sort((a, b) => a - b);
+      if (!nums.length) return [0, 1];
+      if (mode === "zeroMin") {
+        return [0, niceDomain(nums[0], nums[nums.length - 1])[1]];
+      }
+      if (mode === "nice") {
+        return niceDomain(nums[0], nums[nums.length - 1]);
+      }
+      if (mode === "focused" && nums.length >= 20) {
+        return niceDomain(quantile(nums, 0.03), quantile(nums, 0.97));
+      }
+      return niceDomain(nums[0], nums[nums.length - 1]);
+    }
+
+    function percentDomain(values, paddingRatio = 0.15, clampToZero = false) {
+  const nums = values
+    .map(value => Number(value))
+    .filter(value => Number.isFinite(value))
+    .sort((a, b) => a - b);
+
+  if (!nums.length) return [0.02, 0.03];
+
+  const min = nums[0];
+  const max = nums[nums.length - 1];
+
+  if (min === max) {
+    const pad = Math.max(Math.abs(min) * paddingRatio, 0.001);
+    const lower = clampToZero ? Math.max(0, min - pad) : min - pad;
+    return [lower, max + pad];
+  }
+
+  const span = max - min;
+  const padding = Math.max(span * paddingRatio, 0.001);
+
+  const lower = clampToZero ? Math.max(0, min - padding) : min - padding;
+  const upper = max + padding;
+
+  return [
+    Number(lower.toFixed(6)),
+    Number(upper.toFixed(6))
+  ];
+}
+
+    function percentStepTicks(values, step = 0.05) {
+      const [min, max] = extent(values);
+      const lower = Math.min(-step, Math.floor(min / step) * step);
+      const upper = Math.max(step, Math.ceil(max / step) * step);
+      const result = [];
+      for (let value = lower; value <= upper + step / 2; value += step) {
+        result.push(Number(value.toFixed(4)));
+      }
+      if (!result.some(value => Math.abs(value) < 0.000001)) result.push(0);
+      return result.sort((a, b) => a - b);
+    }
+
+    function positivePercentTicks(values, step = 0.1) {
+      const nums = values.map(Number).filter(value => Number.isFinite(value));
+      const upper = Math.max(step, Math.ceil(Math.max(...nums, step) / step) * step);
+      const result = [];
+      for (let value = 0; value <= upper + step / 2; value += step) {
+        result.push(Number(value.toFixed(4)));
+      }
+      return result;
+    }
+
+    function makeSvg(container) {
+      container.innerHTML = "";
+      const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+      const gradient = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
+      gradient.setAttribute("id", "areaGradient");
+      gradient.setAttribute("x1", "0%");
+      gradient.setAttribute("y1", "0%");
+      gradient.setAttribute("x2", "0%");
+      gradient.setAttribute("y2", "100%");
+      const stop1 = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+      stop1.setAttribute("offset", "0%");
+      stop1.setAttribute("stop-color", "#00754A");
+      stop1.setAttribute("stop-opacity", "0.4");
+      const stop2 = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+      stop2.setAttribute("offset", "100%");
+      stop2.setAttribute("stop-color", "#00754A");
+      stop2.setAttribute("stop-opacity", "0.02");
+      gradient.appendChild(stop1);
+      gradient.appendChild(stop2);
+      defs.appendChild(gradient);
+      const tooltip = document.createElement("div");
+      tooltip.className = "tooltip";
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.appendChild(defs);
+      container.appendChild(tooltip);
+      container.appendChild(svg);
+      return { svg, tooltip };
+    }
+
+    function setAttrs(node, attrs) {
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    }
+
+    function make(tag, attrs = {}, text = "") {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      setAttrs(node, attrs);
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function ticks(min, max, count) {
+      if (count <= 1) return [min];
+      return Array.from({ length: count }, (_, index) => min + (max - min) * index / (count - 1));
+    }
+
+    function buildAreaPath(points, xScale, yScale, height) {
+      if (!points.length) return "";
+      const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
+      const first = sorted[0];
+      const last = sorted[sorted.length - 1];
+      const x1 = xScale(parseDate(first.date).getTime());
+      const x2 = xScale(parseDate(last.date).getTime());
+      const yBottom = height - 42;
+      let d = `M${x1.toFixed(2)},${yBottom}`;
+      sorted.forEach(p => {
+        d += ` L${xScale(parseDate(p.date).getTime()).toFixed(2)},${yScale(Number(p.value)).toFixed(2)}`;
+      });
+      d += ` L${x2.toFixed(2)},${yBottom} Z`;
+      return d;
+    }
+
+    function renderLineChart(options) {
+      const container = document.getElementById(options.containerId);
+      const legend = document.getElementById(options.legendId);
+      const latest = document.getElementById(options.latestId);
+      const rawSeries = options.series.filter(item => item.points.length);
+      if (!rawSeries.length) {
+        container.innerHTML = '<div class="empty"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>暂无可绘制数据</div>';
+        legend.innerHTML = "";
+        latest.textContent = "";
+        return;
+      }
+
+      const { svg, tooltip } = makeSvg(container);
+      const width = container.clientWidth || 900;
+      const height = container.clientHeight || 420;
+      setAttrs(svg, { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": options.title });
+
+      const margin = { top: 20, right: options.rightAxis ? 72 : 24, bottom: 48, left: 72 };
+      const plotW = width - margin.left - margin.right;
+      const plotH = height - margin.top - margin.bottom;
+      const allPoints = rawSeries.flatMap(series => series.points);
+      const dateValues = allPoints.map(point => parseDate(point.date).getTime());
+      const [xMin, xMax] = extent(dateValues);
+      const leftValues = rawSeries.filter(series => series.axis !== "right").flatMap(series => series.points.map(point => Number(point.value)));
+      const rightValues = rawSeries.filter(series => series.axis === "right").flatMap(series => series.points.map(point => Number(point.value)));
+      const [leftMin, leftMax] = options.leftDomain || domainFor(leftValues, options.leftDomainMode);
+      const [rightMin, rightMax] = options.rightAxis ? (options.rightDomain || domainFor(rightValues, options.rightDomainMode)) : [leftMin, leftMax];
+      function safeSpan(min, max) {
+          const span = max - min;
+          return Number.isFinite(span) && Math.abs(span) > 1e-12 ? span : 1;
+      }
+
+      const xSpan = safeSpan(xMin, xMax);
+      const leftSpan = safeSpan(leftMin, leftMax);
+      const rightSpan = safeSpan(rightMin, rightMax);
+
+      const xScale = time =>
+        margin.left + ((time - xMin) / xSpan) * plotW;
+
+      const yLeft = value =>
+        margin.top + (1 - (value - leftMin) / leftSpan) * plotH;
+
+      const yRight = value =>
+        margin.top + (1 - (value - rightMin) / rightSpan) * plotH;
+      const clampY = value => Math.min(height - margin.bottom, Math.max(margin.top, value));
+
+      const grid = make("g", { class: "grid" });
+      const leftTicks = options.leftTicks || ticks(leftMin, leftMax, 5);
+      const rightTicks = options.rightTicks || ticks(rightMin, rightMax, 5);
+      leftTicks.forEach(value => {
+        const y = yLeft(value);
+        grid.appendChild(make("line", { x1: margin.left, x2: width - margin.right, y1: y, y2: y }));
+      });
+      svg.appendChild(grid);
+
+      if (options.referenceLines) {
+        const references = make("g", { class: "references" });
+        options.referenceLines.forEach(value => {
+          if (value < leftMin || value > leftMax) return;
+          const y = yLeft(value);
+          references.appendChild(make("line", { class: value === 0 ? "zero-line" : "reference-line", x1: margin.left, x2: width - margin.right, y1: y, y2: y }));
+        });
+        svg.appendChild(references);
+      }
+
+      const axis = make("g", { class: "axis" });
+      leftTicks.forEach(value => {
+        const y = yLeft(value);
+        axis.appendChild(make("text", { x: margin.left - 12, y: y + 4, "text-anchor": "end" }, options.leftFormat(value)));
+      });
+      if (options.rightAxis) {
+        rightTicks.forEach(value => {
+          const y = yRight(value);
+          axis.appendChild(make("text", { x: width - margin.right + 12, y: y + 4 }, options.rightFormat(value)));
+        });
+      }
+      const dateTicks = ticks(xMin, xMax, Math.min(7, Math.max(2, Math.floor(plotW / 130))));
+      dateTicks.forEach(value => {
+        const d = new Date(value);
+        axis.appendChild(make("text", { x: xScale(value), y: height - 16, "text-anchor": "middle" }, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`));
+      });
+      axis.appendChild(make("line", { x1: margin.left, x2: width - margin.right, y1: height - margin.bottom, y2: height - margin.bottom }));
+      axis.appendChild(make("line", { x1: margin.left, x2: margin.left, y1: margin.top, y2: height - margin.bottom }));
+      if (options.rightAxis) axis.appendChild(make("line", { x1: width - margin.right, x2: width - margin.right, y1: margin.top, y2: height - margin.bottom }));
+      svg.appendChild(axis);
+
+      if (options.areaSeries !== undefined) {
+        const areaSeries = rawSeries.find(s => s.name === options.areaSeries);
+        if (areaSeries) {
+          const areaPath = make("path", { class: "area-fill", d: buildAreaPath(areaSeries.points, xScale, yLeft, height) });
+          svg.insertBefore(areaPath, svg.querySelector(".grid")?.nextSibling || svg.firstChild.nextSibling);
+        }
+      }
+
+        rawSeries.forEach((series, index) => {
+        const scaleY = series.axis === "right" ? yRight : yLeft;
+        const d = series.points.map((point, pointIndex) => {
+          const command = pointIndex === 0 ? "M" : "L";
+          return `${command}${xScale(parseDate(point.date).getTime()).toFixed(2)},${clampY(scaleY(Number(point.value))).toFixed(2)}`;
+        }).join(" ");
+        svg.appendChild(make("path", {
+          d,
+          fill: "none",
+          stroke: series.color || colors[index % colors.length],
+          "stroke-width": options.lineWidth || 2,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round"
+        }));
+      });
+
+      if (options.latestAnnotation && rawSeries[0]?.points.length) {
+        const series = rawSeries[0];
+        const point = series.points[series.points.length - 1];
+        const x = xScale(parseDate(point.date).getTime());
+        const y = clampY(yLeft(Number(point.value)));
+        const labelX = x;
+        const labelY = margin.top + 22;
+        svg.appendChild(make("line", { class: "latest-guide", x1: x, x2: x, y1: labelY + 24, y2: y }));
+        svg.appendChild(make("circle", { class: "latest-marker", cx: x, cy: y, r: 5 }));
+        const label = make("text", { class: "latest-label", x: labelX, y: labelY, "text-anchor": "middle" });
+        label.appendChild(make("tspan", { x: labelX, dy: 0 }, point.date));
+        label.appendChild(make("tspan", { x: labelX, dy: 16 }, options.latestAnnotationFormat(point)));
+        svg.appendChild(label);
+      }
+
+      const hoverLine = make("line", {
+        y1: margin.top,
+        y2: height - margin.bottom,
+        stroke: "rgba(0,0,0,0.2)",
+        "stroke-width": 1,
+        "stroke-dasharray": "4 4",
+        opacity: 0
+      });
+      svg.appendChild(hoverLine);
+      const overlay = make("rect", {
+        x: margin.left,
+        y: margin.top,
+        width: plotW,
+        height: plotH,
+        fill: "transparent"
+      });
+      svg.appendChild(overlay);
+
+      const byDate = new Map();
+      allPoints.forEach(point => {
+        if (!byDate.has(point.date)) byDate.set(point.date, []);
+        byDate.get(point.date).push(point);
+      });
+      const dates = Array.from(byDate.keys()).sort();
+      const dateTimes = dates.map(date => parseDate(date).getTime());
+
+      overlay.addEventListener("mousemove", event => {
+        const rect = svg.getBoundingClientRect();
+        const mouseX = event.clientX - rect.left;
+        const time = xMin + (Math.min(Math.max(mouseX, margin.left), width - margin.right) - margin.left) / plotW * (xMax - xMin);
+        let nearestIndex = 0;
+        let nearestDistance = Infinity;
+        dateTimes.forEach((item, index) => {
+          const distance = Math.abs(item - time);
+          if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearestIndex = index;
+          }
+        });
+        const date = dates[nearestIndex];
+        const x = xScale(dateTimes[nearestIndex]);
+        setAttrs(hoverLine, { x1: x, x2: x, opacity: 1 });
+        tooltip.innerHTML = options.tooltip(date, byDate.get(date));
+        tooltip.style.display = "block";
+        const left = Math.min(Math.max(x + 16, 12), width - 300);
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${Math.max(12, event.clientY - rect.top - 24)}px`;
+      });
+      overlay.addEventListener("mouseleave", () => {
+        tooltip.style.display = "none";
+        setAttrs(hoverLine, { opacity: 0 });
+      });
+
+      legend.innerHTML = rawSeries.map((series, index) => {
+        const color = series.color || colors[index % colors.length];
+        const axisLabel = options.rightAxis ? (series.axis === "right" ? "右轴" : "左轴") : "";
+        const name = axisLabel ? `${series.name}（${axisLabel}）` : series.name;
+        return `<span><i class="swatch" style="background:${color}"></i>${name}</span>`;
+      }).join("");
+
+      const latestDate = dates[dates.length - 1];
+      latest.textContent = options.latestText(latestDate, byDate.get(latestDate));
+    }
+
+    function groupIndexRows(rows) {
+      const grouped = new Map();
+      rows.forEach(row => {
+        if (!grouped.has(row.series)) grouped.set(row.series, []);
+        grouped.get(row.series).push({ date: row.date, value: row.deviation, close: row.close, ma60: row.ma60, series: row.series });
+      });
+      return Array.from(grouped, ([name, points]) => ({
+        name,
+        color: colors[grouped.size % colors.length],
+        points: points.sort((a, b) => a.date.localeCompare(b.date))
+      }));
+    }
+
+    function renderIndexCharts() {
+      if (renderedTabs.has("index")) return;
+      renderedTabs.add("index");
+      const panel = document.getElementById("indexPanel");
+      const groups = groupIndexRows(payload.indexDeviation);
+      if (!groups.length) {
+        panel.innerHTML = '<div class="empty"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>暂无可绘制数据</div>';
+        return;
+      }
+      panel.innerHTML = groups.map((group, index) => `
+        <div class="chart-card">
+          <div class="chart-header">
+            <h2 class="chart-title">${group.name}</h2>
+            <div class="chart-latest" id="indexLatest${index}"></div>
+          </div>
+          <div class="chart" id="indexChart${index}"></div>
+          <div class="legend" id="indexLegend${index}"></div>
+        </div>
+      `).join("");
+      groups.forEach((group, index) => {
+        const deviationTicks = percentStepTicks(group.points.map(point => Number(point.value)), 0.05);
+        renderLineChart({
+          containerId: `indexChart${index}`,
+          legendId: `indexLegend${index}`,
+          latestId: `indexLatest${index}`,
+          title: `${group.name} MA60 偏离度`,
+          series: [{ name: "MA60 偏离度", color: "#00754A", points: group.points }],
+          leftDomain: [deviationTicks[0], deviationTicks[deviationTicks.length - 1]],
+          leftTicks: deviationTicks,
+          referenceLines: deviationTicks,
+          leftFormat: fmtPercent,
+          latestAnnotation: true,
+          latestAnnotationFormat: point => fmtPercent(point.value),
+          tooltip: (date, points) => `<strong>${date}</strong>偏离度：${fmtPercent(points[0]?.value || 0)}<br>收盘：${fmtNumber(points[0]?.close || 0, 2)}<br>MA60：${fmtNumber(points[0]?.ma60 || 0, 2)}`,
+          latestText: () => ``
+        });
+      });
+    }
+
+    function renderMarginChart() {
+      if (renderedTabs.has("margin")) return;
+      renderedTabs.add("margin");
+
+      // Chart 1: 沪深市场融资余额
+      renderLineChart({
+        containerId: "marginBalanceChart",
+        legendId: "marginBalanceLegend",
+        latestId: "marginBalanceLatest",
+        title: "沪深市场融资余额",
+        rightAxis: false,
+        leftDomainMode: "zeroMin",
+        areaSeries: "沪深合计融资余额（亿元）",
+        series: [
+          { name: "沪深合计融资余额（亿元）", color: "#00754A", points: payload.margin.map(row => ({ date: row.date, value: row.marginBalance100m })) }
+        ],
+        leftFormat: value => fmtNumber(value, 0),
+        tooltip: (date, points) => `<strong>${date}</strong>融资余额：${fmtNumber(points[0]?.value || 0, 2)} 亿元`,
+        latestText: (date, points) => `${date}　融资余额 ${fmtNumber(points[0]?.value || 0, 2)} 亿元`
+      });
+
+      // Chart 2: 融资余额 / 流通市值
+    const ratioPoints = payload.margin
+        .map(row => ({
+             date: row.date,
+             value: Number(row.marginToMarketCap)
+      })).filter(point => Number.isFinite(point.value));
+
+    const ratioValues = ratioPoints.map(point => point.value);
+
+    const ratioDomain = percentDomain(ratioValues, 0.15, true);
+
+    // 不要用 percentStepTicks 生成过多刻度，直接用 5 个刻度
+    const ratioTicks = ticks(ratioDomain[0], ratioDomain[1], 5);
+
+    renderLineChart({
+  containerId: "marginRatioChart",
+  legendId: "marginRatioLegend",
+  latestId: "marginRatioLatest",
+  title: "融资余额 / 流通市值",
+  rightAxis: false,
+  leftDomain: ratioDomain,
+  leftTicks: ratioTicks,
+  referenceLines: ratioTicks,
+  series: [
+    {
+      name: "融资余额/流通市值",
+      color: "#cba258",
+      points: ratioPoints
+    }
+  ],
+  lineWidth: 3,
+  leftFormat: fmtPercent,
+  tooltip: (date, points) =>
+    `<strong>${date}</strong>占流通市值：${fmtPercent(points[0]?.value || 0)}`,
+  latestText: (date, points) =>
+    `${date} 占比 ${fmtPercent(points[0]?.value || 0)}`
+        });
+    }
+
+    function renderTurnoverChart() {
+      if (renderedTabs.has("turnover")) return;
+      renderedTabs.add("turnover");
+      renderLineChart({
+        containerId: "turnoverChart",
+        legendId: "turnoverLegend",
+        latestId: "turnoverLatest",
+        title: "沪深成交金额与沪深300点位",
+        rightAxis: true,
+        leftDomainMode: "zeroMin",
+        rightDomainMode: "zeroMin",
+        areaSeries: "沪深合计成交金额（亿元）",
+        series: [
+          { name: "沪深合计成交金额（亿元）", color: "#00754A", points: payload.turnover.map(row => ({ date: row.date, value: row.totalAmount100m })) },
+          { name: "沪深300点位", color: "#8b5cf6", axis: "right", points: payload.turnover.map(row => ({ date: row.date, value: row.hs300Close })) }
+        ],
+        leftFormat: value => fmtNumber(value, 0),
+        rightFormat: value => fmtNumber(value, 0),
+        tooltip: (date, points) => `<strong>${date}</strong>成交金额：${fmtNumber(points[0]?.value || 0, 2)} 亿元<br>沪深300：${fmtNumber(points[1]?.value || 0, 2)}`,
+        latestText: (date, points) => `${date}　成交金额 ${fmtNumber(points[0]?.value || 0, 2)} 亿元　沪深300 ${fmtNumber(points[1]?.value || 0, 2)}`
+      });
+    }
+
+    function renderTopStockTables() {
+      const container = document.getElementById("topStockTables");
+      const tables = payload.topConcentration?.recentTables || [];
+      if (!tables.length) {
+        container.innerHTML = '<div class="empty"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>暂无可展示数据</div>';
+        return;
+      }
+      container.innerHTML = tables.map(table => `
+        <div class="top-stock-table">
+          <div class="top-stock-date">${table.date}</div>
+          <table>
+            <thead>
+              <tr>
+                <th>股票名称</th>
+                <th>成交金额</th>
+                <th>涨跌幅</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(table.stocks || []).map(stock => `
+                <tr>
+                  <td title="${stock.tsCode}">${stock.name || stock.tsCode}</td>
+                  <td>${fmtNumber(Number(stock.amountYuan || 0) / 100000000, 2)}亿</td>
+                  <td>${fmtPctChg(stock.pctChg)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `).join("");
+    }
+
+    function renderTopConcentrationChart() {
+      if (renderedTabs.has("topConcentration")) return;
+      renderedTabs.add("topConcentration");
+      const points = (payload.topConcentration?.chart || [])
+        .map(row => ({ date: row.date, value: Number(row.value) }))
+        .filter(point => Number.isFinite(point.value));
+      const concentrationTicks = positivePercentTicks(points.map(point => point.value), 0.1);
+      renderLineChart({
+        containerId: "topConcentrationChart",
+        legendId: "topConcentrationLegend",
+        latestId: "topConcentrationLatest",
+        title: "Top5%成交集中度",
+        leftDomain: [concentrationTicks[0], concentrationTicks[concentrationTicks.length - 1]],
+        leftTicks: concentrationTicks,
+        referenceLines: concentrationTicks,
+        areaSeries: "Top5%成交集中度",
+        series: [
+          { name: "Top5%成交集中度", color: "#00754A", points }
+        ],
+        leftFormat: fmtPercent,
+        latestAnnotation: true,
+        latestAnnotationFormat: point => fmtPercent(point.value),
+        tooltip: (date, rows) => `<strong>${date}</strong>集中度：${fmtPercent(rows[0]?.value || 0)}`,
+        latestText: (date, rows) => ``
+      });
+      renderTopStockTables();
+    }
+
+    function renderShanghaiChiNextCloseSpreadChart() {
+      if (renderedTabs.has("shanghaiChiNextCloseSpread")) return;
+      renderedTabs.add("shanghaiChiNextCloseSpread");
+      const points = (payload.shanghaiChiNextCloseSpread || []).map(row => ({
+        date: row.date,
+        value: Number(row.value),
+        shanghaiClose: Number(row.shanghaiClose),
+        chiNextClose: Number(row.chiNextClose)
+      })).filter(point => Number.isFinite(point.value));
+      renderLineChart({
+        containerId: "shanghaiChiNextCloseSpreadChart",
+        legendId: "shanghaiChiNextCloseSpreadLegend",
+        latestId: "shanghaiChiNextCloseSpreadLatest",
+        title: "上证指数-创业板指",
+        series: [
+          { name: "上证指数-创业板指", color: "#00754A", points }
+        ],
+        leftFormat: value => fmtNumber(value, 0),
+        referenceLines: [0],
+        tooltip: (date, rows) => `<strong>${date}</strong>差值：${fmtNumber(rows[0]?.value || 0, 2)} 点<br>上证指数：${fmtNumber(rows[0]?.shanghaiClose || 0, 2)}<br>创业板指：${fmtNumber(rows[0]?.chiNextClose || 0, 2)}`,
+        latestText: (date, rows) => `${date}　差值 ${fmtNumber(rows[0]?.value || 0, 2)} 点`
+      });
+    }
+
+    function renderTab(tabId) {
+      if (tabId === "indexPanel") {
+        renderIndexCharts();
+      } else if (tabId === "marginPanel") {
+        renderMarginChart();
+      } else if (tabId === "turnoverPanel") {
+        renderTurnoverChart();
+      } else if (tabId === "topConcentrationPanel") {
+        renderTopConcentrationChart();
+      } else if (tabId === "shanghaiChiNextCloseSpreadPanel") {
+        renderShanghaiChiNextCloseSpreadChart();
+      }
+    }
+
+    window.addEventListener("resize", () => {
+      clearTimeout(window.__resizeTimer);
+      window.__resizeTimer = setTimeout(() => location.reload(), 200);
+    });
+
+    requestAnimationFrame(() => renderTab("indexPanel"));
+  </script>
+</body>
+</html>
