@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from src import security_market_pulse as capital
 from src.capital_market.feishu import Base, changes
-from src.capital_market.feishu_setup import provision
+from src.capital_market.feishu_setup import add_index_fields, provision
 from src.capital_market.feishu_tables import (
     CONCENTRATION, DATE, INDICES, MARKET, RATIO, SPREAD, TURNOVER,
     field_schema, project_tables, table_columns,
@@ -58,7 +58,7 @@ class CapitalFeishuTest(unittest.TestCase):
 
     def test_setup_only_creates_missing_data_tables(self):
         columns = table_columns()
-        self.assertEqual(len(columns[INDICES]), 34)
+        self.assertEqual(len(columns[INDICES]), 43)
         self.assertTrue(field_schema(RATIO)["style"]["percentage"])
         base = Base("test")
         responses = [
@@ -74,6 +74,20 @@ class CapitalFeishuTest(unittest.TestCase):
             ["table-list", "field-list", "table-create", "field-list"],
         )
         self.assertEqual(request.call_args_list[2].args[2], INDICES)
+
+    def test_extend_index_fields_is_additive_and_repeatable(self):
+        base = Base("test")
+        names = table_columns()[INDICES]
+        fields = [field_schema(name) for name in names]
+        with patch.object(base, "call", side_effect=[
+            {"fields": fields[:-1]}, {}, {"fields": fields},
+        ]) as request:
+            add_index_fields(base)
+            add_index_fields(base)
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual(request.call_args_list[1].args, ("field-create", "--table-id", INDICES))
+        self.assertEqual(request.call_args_list[1].kwargs["body"], fields[-1])
+        self.assertTrue(fields[-1]["style"]["percentage"])
 
     def test_stock_name_cache_survives_unavailable_provider(self):
         from src.capital_market.stock_names import apply_stock_names

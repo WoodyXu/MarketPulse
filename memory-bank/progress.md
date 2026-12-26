@@ -772,3 +772,10 @@
 
 - Removed the two capital-market dashboards and confirmed zero dashboards remain. Both data tables retained their revision and row counts (4,124 and 4,261).
 - Removed dashboard provisioning and chart_start from the setup interface. Added a regression test limiting setup to table creation and field checks. Local HTML and the nightly data sync are unchanged.
+
+## 2026-12-26 - Cross-market MA60 dashboard
+
+- Added 中证1000 via AKShare and 标普500 and 纳斯达克100 via FRED. Loaded 15,805 new daily closes into SQLite. The MA60 tab follows index configuration order and displays per-index dates.
+- Extended Feishu setup to add missing numeric columns while preserving existing fields. Added temporary SQLite and mocked provider tests for independent calendars, ordering, invalid closes, offline fallback and schema extension.
+- Backfilled nine columns in 资本市场 / 指数每日数据. Created 151 dates and updated 4,220 existing rows. Read back all 4,412 rows with zero pending creates or changes for the three series. No other table was written.
+- Verified 76 passing tests and 14 rendered SVG charts in Chromium with matching configured titles and individual trading dates.

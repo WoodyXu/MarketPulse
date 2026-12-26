@@ -3,8 +3,22 @@
 import json
 
 from .feishu import Base, encode
-from .feishu_tables import field_schema, table_columns
+from .feishu_tables import DATE, INDICES, field_schema, table_columns
 from .paths import resolve_project_path
+
+
+def add_index_fields(base: Base) -> None:
+    """Extend an existing date-keyed table without replacing any columns."""
+    fields = base.call("field-list", "--table-id", INDICES)["fields"]
+    types = {field["name"]: field["type"] for field in fields}
+    columns = table_columns()[INDICES]
+    if types.get(DATE) != "datetime" or any(
+        name in types and types[name] != "number" for name in columns if name != DATE
+    ):
+        raise ValueError("指数每日数据字段类型不匹配")
+    for name in columns:
+        if name not in types:
+            base.call("field-create", "--table-id", INDICES, body=field_schema(name))
 
 
 def provision(base: Base) -> None:
@@ -13,6 +27,8 @@ def provision(base: Base) -> None:
         if table not in tables:
             fields = [field_schema(column) for column in columns]
             base.call("table-create", "--name", table, "--fields", encode(fields))
+        elif table == INDICES:
+            add_index_fields(base)
         actual = base.call("field-list", "--table-id", table)["fields"]
         missing = set(columns) - {field["name"] for field in actual}
         if missing:

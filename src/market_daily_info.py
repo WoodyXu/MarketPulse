@@ -345,6 +345,27 @@ def fetch_sh_sz_full_margin_balance_from_akshare() -> list:
     return records
 
 
+def fetch_index_full_from_fred(index_name, index_code):
+    """Load daily closes only. FRED leaves US market holidays blank."""
+    response = requests.get(
+        "https://fred.stlouisfed.org/graph/fredgraph.csv",
+        params={"id": index_code},
+        timeout=30,
+    )
+    response.raise_for_status()
+    frame = pd.read_csv(BytesIO(response.content), na_values=["."])
+    frame = frame[["observation_date", index_code]].rename(
+        columns={"observation_date": "date", index_code: "close"}
+    ).dropna()
+    frame["date"] = pd.to_datetime(frame["date"], format="%Y-%m-%d")
+    frame["close"] = pd.to_numeric(frame["close"])
+    if frame.empty or frame["date"].duplicated().any() or not frame["close"].between(
+        0, math.inf, inclusive="neither"
+    ).all():
+        raise ValueError(f"FRED {index_code} 收盘数据为空、日期重复或点位无效")
+    return normalize_index_daily_df(frame, index_name, index_code, "美股", "FRED")
+
+
 def fetch_index_full_from_akshare(index_name, index_code):
     market_type = index_name.split("-")[0]
 

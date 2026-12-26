@@ -8,6 +8,7 @@ from config.index_code import index_dict
 from src.market_daily_info import (
     REQUEST_SLEEP_SECONDS,
     fetch_index_full_from_akshare,
+    fetch_index_full_from_fred,
     fetch_sh_sz_daily_stock_info_from_tushare,
     fetch_sh_daily_float_mv_amount_from_sse_official,
     fetch_sh_sz_daily_float_mv_amount_from_tushare,
@@ -148,11 +149,16 @@ def update_margin_balance(conn: sqlite3.Connection) -> int:
     return count
 
 
-def update_index_daily_data(conn: sqlite3.Connection) -> int:
+def update_index_daily_data(conn: sqlite3.Connection, *, indices=None) -> int:
     total_count = 0
-    for index_name, index_code in index_dict.items():
+    if indices is None:
+        indices = index_dict
+    for index_name, index_code in indices.items():
         try:
-            records = fetch_index_full_from_akshare(index_name, index_code)
+            if index_name.startswith("美股-"):
+                records = fetch_index_full_from_fred(index_name, index_code)
+            else:
+                records = fetch_index_full_from_akshare(index_name, index_code)
         except Exception as exc:
             LOGGER.warning("%s (%s) 获取失败，保留本地缓存：%s", index_name, index_code, exc)
             continue

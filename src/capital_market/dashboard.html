@@ -778,7 +778,7 @@
           latestAnnotation: true,
           latestAnnotationFormat: point => fmtPercent(point.value),
           tooltip: (date, points) => `<strong>${date}</strong>偏离度：${fmtPercent(points[0]?.value || 0)}<br>收盘：${fmtNumber(points[0]?.close || 0, 2)}<br>MA60：${fmtNumber(points[0]?.ma60 || 0, 2)}`,
-          latestText: () => ``
+          latestText: date => date
         });
       });
     }

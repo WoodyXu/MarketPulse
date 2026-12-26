@@ -28,8 +28,10 @@ def load_index_chart_data(conn: sqlite3.Connection, start_date: str) -> list[dic
         return []
 
     output = []
+    order = {name: position for position, name in enumerate(index_dict)}
+    df = df.sort_values("index_name", key=lambda names: names.map(order), kind="stable")
     for index_name, group in df.groupby("index_name", sort=False):
-        work = group.sort_values("trade_date").copy()
+        work = group.copy()
         work["ma60"] = work["close"].rolling(window=60, min_periods=60).mean()
         work["deviation"] = (work["close"] - work["ma60"]) / work["ma60"]
         for _, row in work.dropna(subset=["deviation"]).iterrows():

@@ -100,12 +100,16 @@ def sync(conn, payload, config_path="data/feishu.json", dry_run=False):
         if dry_run:
             LOGGER.info("涉及修订字段：%s", sorted({key for patch in updates.values() for key in patch}))
             continue
-        for action, records in [("create", creates), ("update", list(updates.items()))]:
-            for offset in range(0, len(records), 200):
-                batch = records[offset:offset + 200]
-                body = {"create_records": batch} if action == "create" else {"update_records": dict(batch)}
-                result = base.call("record-batch-" + action, "--table-id", table, body=body)
-                if action == "create" and len(result.get("record_id_list", [])) != len(batch):
-                    raise RuntimeError(f"{table} 请核对批次写入数量：{list(result)}")
-                LOGGER.info("%s %s %d/%d", table, action, offset + len(batch), len(records))
-                time.sleep(0.6)
+        write_changes(base, table, creates, updates)
+
+
+def write_changes(base, table, creates, updates):
+    for action, records in [("create", creates), ("update", list(updates.items()))]:
+        for offset in range(0, len(records), 200):
+            batch = records[offset:offset + 200]
+            body = {"create_records": batch} if action == "create" else {"update_records": dict(batch)}
+            result = base.call("record-batch-" + action, "--table-id", table, body=body)
+            if action == "create" and len(result.get("record_id_list", [])) != len(batch):
+                raise RuntimeError(f"{table} 请核对批次写入数量：{list(result)}")
+            LOGGER.info("%s %s %d/%d", table, action, offset + len(batch), len(records))
+            time.sleep(0.6)

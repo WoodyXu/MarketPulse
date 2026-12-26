@@ -34,7 +34,7 @@ Array element fields:
 | Field | Type | Source | Notes |
 |---|---|---|---|
 | `date` | string | `index_daily_data.trade_date` | Format: `YYYY-MM-DD`. |
-| `series` | string | `index_daily_data.index_name` | Index display name. Existing order follows grouped query output. |
+| `series` | string | `index_daily_data.index_name` | Index display name. Series follow config/index_code.py, with unconfigured historical series last. |
 | `close` | number | `index_daily_data.close` | Rounded to 4 decimals. |
 | `ma60` | number | 60-day rolling average of `close` | Rounded to 4 decimals. Rows exist only after enough MA60 data. |
 | `deviation` | number | `(close - ma60) / ma60` | Rounded to 6 decimals. |
