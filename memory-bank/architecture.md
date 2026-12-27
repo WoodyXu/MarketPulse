@@ -104,7 +104,7 @@ Current values:
 
 ### `config/index_code.py`
 
-Ordered index mapping for the capital market script. The MA60 payload follows configuration order (A shares, Hong Kong, US), preserving chronological order within each series. HTML uses insertion order and displays each series’ latest trading date.
+Ordered index mapping for the capital market script. The MA60 payload follows configuration order (A shares, Hong Kong, US), preserving chronological order within each series. Each HTML index card shows only its name in the header. The final point carries the trading date and deviation. Other charts can supply a header summary via `latestId` and `latestText`.
 
 - updates.py routes US indices to market_daily_info.fetch_index_full_from_fred (NASDAQ100, SP500) and the others, including sh000852, to AKShare. Each series updates independently. FRED supplies only closes, missing sessions are skipped, and SQLite upserts retain older history when the provider window rolls forward.
 - Feishu and HTML share the same 60-observation rolling calculation. The Feishu date union includes US-only sessions and the first 59 valid closes without MA60.

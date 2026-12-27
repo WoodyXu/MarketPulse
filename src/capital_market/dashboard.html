@@ -545,12 +545,12 @@
     function renderLineChart(options) {
       const container = document.getElementById(options.containerId);
       const legend = document.getElementById(options.legendId);
-      const latest = document.getElementById(options.latestId);
+      const latest = options.latestId && document.getElementById(options.latestId);
       const rawSeries = options.series.filter(item => item.points.length);
       if (!rawSeries.length) {
         container.innerHTML = '<div class="empty"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>暂无可绘制数据</div>';
         legend.innerHTML = "";
-        latest.textContent = "";
+        if (latest) latest.textContent = "";
         return;
       }
 
@@ -727,8 +727,10 @@
         return `<span><i class="swatch" style="background:${color}"></i>${name}</span>`;
       }).join("");
 
-      const latestDate = dates[dates.length - 1];
-      latest.textContent = options.latestText(latestDate, byDate.get(latestDate));
+      if (latest) {
+        const latestDate = dates[dates.length - 1];
+        latest.textContent = options.latestText(latestDate, byDate.get(latestDate));
+      }
     }
 
     function groupIndexRows(rows) {
@@ -757,7 +759,6 @@
         <div class="chart-card">
           <div class="chart-header">
             <h2 class="chart-title">${group.name}</h2>
-            <div class="chart-latest" id="indexLatest${index}"></div>
           </div>
           <div class="chart" id="indexChart${index}"></div>
           <div class="legend" id="indexLegend${index}"></div>
@@ -768,7 +769,6 @@
         renderLineChart({
           containerId: `indexChart${index}`,
           legendId: `indexLegend${index}`,
-          latestId: `indexLatest${index}`,
           title: `${group.name} MA60 偏离度`,
           series: [{ name: "MA60 偏离度", color: "#00754A", points: group.points }],
           leftDomain: [deviationTicks[0], deviationTicks[deviationTicks.length - 1]],
@@ -777,8 +777,7 @@
           leftFormat: fmtPercent,
           latestAnnotation: true,
           latestAnnotationFormat: point => fmtPercent(point.value),
-          tooltip: (date, points) => `<strong>${date}</strong>偏离度：${fmtPercent(points[0]?.value || 0)}<br>收盘：${fmtNumber(points[0]?.close || 0, 2)}<br>MA60：${fmtNumber(points[0]?.ma60 || 0, 2)}`,
-          latestText: date => date
+          tooltip: (date, points) => `<strong>${date}</strong>偏离度：${fmtPercent(points[0]?.value || 0)}<br>收盘：${fmtNumber(points[0]?.close || 0, 2)}<br>MA60：${fmtNumber(points[0]?.ma60 || 0, 2)}`
         });
       });
     }

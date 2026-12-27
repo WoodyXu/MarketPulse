@@ -52,6 +52,9 @@ class CapitalIndicesTest(unittest.TestCase):
             payload = capital.build_dashboard_payload(conn, "2025-01-01", offline=True)
             path = capital.generate_html(payload, directory, "index.html")
             html = path.read_text(encoding="utf-8")
+            index_renderer = html.split("function renderIndexCharts()")[1].split("function renderMarginChart()")[0]
+            self.assertNotIn("chart-latest", index_renderer)
+            self.assertIn("latestAnnotation: true", index_renderer)
             points = json.JSONDecoder().raw_decode(html.split("const payload = ")[1])[0]["indexDeviation"]
             self.assertEqual([point["series"] for point in points], list(index_dict))
             self.assertEqual([point["series"] for point in points[:4]],

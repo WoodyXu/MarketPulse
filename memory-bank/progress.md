@@ -779,3 +779,8 @@
 - Extended Feishu setup to add missing numeric columns while preserving existing fields. Added temporary SQLite and mocked provider tests for independent calendars, ordering, invalid closes, offline fallback and schema extension.
 - Backfilled nine columns in 资本市场 / 指数每日数据. Created 151 dates and updated 4,220 existing rows. Read back all 4,412 rows with zero pending creates or changes for the three series. No other table was written.
 - Verified 76 passing tests and 14 rendered SVG charts in Chromium with matching configured titles and individual trading dates.
+
+## 2026-12-27 - MA60 index chart headers
+
+- Removed the duplicate trading date from HTML index headers and preserved the final point's date and deviation. Added regression coverage for the header and annotation settings.
+- Rebuilt the local dashboard from its existing payload. Verified all 14 index cards in Chromium and ran the full test suite (76 passed).
