@@ -32,6 +32,7 @@ Current payload fields:
 - `generatedAt`
 - `startDate`
 - `indexDeviation`
+- `macroMonthly` (HTML and Feishu, excluded from the mini program whitelist)
 - `marketMetrics` (HTML only, excluded from Feishu projections and mini program sections)
 - `shanghaiChiNextCloseSpread` (HTML and Feishu; not exposed by the mini program section whitelist)
 - `turnover`
@@ -50,7 +51,18 @@ Default HTML output:
 
 ### Dashboard metric descriptions
 
-The five-tab HTML dashboard renders all four style charts once under 市场风格跟踪. The spread retains its separate payload and tooltip with both closes. Chart cards show the formula and how to read the result. Each index selector updates its own live description and chart together.
+The six-tab HTML dashboard renders all four style charts once under 市场风格跟踪. The spread retains its separate payload and tooltip with both closes. Chart cards show the formula and how to read the result. Each index selector updates its own live description and chart together.
+
+### HTML series selection
+
+The capital dashboard creates one legend per chart in `renderLineChart`. With multiple populated series, the legend exposes an 全部 button and one toggle per series. The selected series stay local to the card across tab visits. `drawSeries` rebuilds the SVG, axes, latest values and hover lookup using only visible points. A single right-axis series uses the left axis with its original formatter. Macro charts derive ticks from the displayed series and retain their reference line.
+
+### Monthly macro data
+
+- `src/capital_market/macro/updates.py` coordinates AKShare releases, monthly gaps and recent revisions. `official.py` reads NBS composite PMI releases and PBOC annual stock workbooks. It checks headings, periods and units before converting balances from 万亿元 to 亿元.
+- `macro/repository.py` owns the `macro_monthly` SQLite table keyed by YYYY-MM. Each provider merges available values independently. Published growth uses percentage units, preserving the provider's comparable basis. The payload derives the M1 minus M2 spread in percentage points when both growth rates exist.
+- The HTML tab draws three multi-series charts from this same payload. Missing months break the paths. Feishu maps each month to its first day in 价格指数 and 金融数据 inside the existing capital Base. Daily tables retain 交易日期. The CLI flag `--macro-only` restricts provider requests and Feishu projections while retaining a full dashboard.
+- Normal `--sync-feishu` includes both monthly tables. Use `--skip-fetch` for offline builds and `--preview-feishu` for read-only comparisons. The monthly pipeline never imports data from Feishu.
 
 ### Capital market Feishu publishing
 
@@ -115,7 +127,7 @@ Current values:
 
 ### `config/index_code.py`
 
-Ordered index mapping for the capital market script. The MA60 payload follows configuration order (A shares, Hong Kong, US), preserving chronological order within each series. Each HTML index card shows only its name in the header. The final point carries the trading date and deviation. Other charts can supply a header summary via `latestId` and `latestText`.
+Ordered index mapping for the capital market script. The MA60 payload follows configuration order (A shares, Hong Kong, US), preserving chronological order within each series. Each HTML index card shows only its name in the header. Under 主流指数跟踪, cards use the ordered `marketMetrics.indices` entries and default to 收盘点位. The `close` array includes valid sessions before MA60 is available. MA60 偏离度 remains the second view and uses `indexDeviation`. The final point carries the trading date and selected metric value. Other charts can supply a header summary via `latestId` and `latestText`.
 
 - updates.py routes US indices to market_daily_info.fetch_index_full_from_fred (NASDAQ100, SP500) and the others, including sh000852, to AKShare. Each series updates independently. FRED supplies only closes, missing sessions are skipped, and SQLite upserts retain older history when the provider window rolls forward.
 - Feishu and HTML share the same 60-observation rolling calculation. The Feishu date union includes US-only sessions and the first 59 valid closes without MA60.

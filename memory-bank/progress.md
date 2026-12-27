@@ -800,3 +800,19 @@
 
 - Updated 14 ratio and percentile formulas across five tabs. Kept the calculation layer unchanged.
 - Regenerated offline. All 81 tests passed. Chromium verified numerator order, fraction bars and horizontal bounds at widths of 320, 390 and 1440 px.
+
+## 2026-12-27 - 主流指数跟踪
+
+- Added 收盘点位 as the first and default metric for each HTML index card, including closes before MA60 becomes available.
+- Regenerated offline and passed all 81 tests. Chromium verified switching between closes and deviation on all 14 cards at 320, 390, 800 and 1440 px without button overflow.
+
+## 2026-12-27 - 宏观数据
+
+- Added the sixth capital HTML tab with CPI/PPI, PMI and financial growth charts. Published growth and the M1 minus M2 spread share the same SQLite-backed payload and Feishu projection.
+- Loaded 203 months through 2026-11 from AKShare, including 59 months of NBS composite PMI and 131 months of PBOC financing stock from separate official sources. Created 价格指数 and 金融数据 inside 资本市场每日热度. Re-reading both tables found 203 records each and no pending changes.
+- Verified 87 tests and Chromium at 320, 390 and 1440 px including hover and tab revisits. The existing launchd job uses the expanded sync command. Its previous run failed to read the project under Documents due to macOS permissions.
+
+## 2026-12-27 - 单独查看曲线
+
+- Enabled isolated series selection and restoration on the turnover and three macro charts. Latest values, tooltips, axes and area fill track the selection.
+- Rebuilt the dashboard with --skip-fetch. All 87 pytest tests passed. The Playwright check in tests/check_chart_legends.py exercised all 11 series at 1440, 390 and 320 px, including keyboard restoration and independent selections across tab visits.

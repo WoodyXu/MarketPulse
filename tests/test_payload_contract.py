@@ -18,6 +18,7 @@ ASHARE_TOP_LEVEL_FIELDS = {
     "startDate",
     "indexDeviation",
     "marketMetrics",
+    "macroMonthly",
     "shanghaiChiNextCloseSpread",
     "turnover",
     "margin",

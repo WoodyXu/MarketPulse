@@ -1,9 +1,9 @@
-"""Provision the two capital market data tables in a dedicated Feishu Base."""
+"""Provision capital market data tables in a dedicated Feishu Base."""
 
 import json
 
 from .feishu import Base, encode
-from .feishu_tables import DATE, INDICES, field_schema, table_columns
+from .feishu_tables import DATE, INDICES, field_schema, monthly_columns, table_columns
 from .paths import resolve_project_path
 
 
@@ -21,9 +21,9 @@ def add_index_fields(base: Base) -> None:
             base.call("field-create", "--table-id", INDICES, body=field_schema(name))
 
 
-def provision(base: Base) -> None:
+def provision(base: Base, schemas=None) -> None:
     tables = {table["name"] for table in base.call("table-list")["tables"]}
-    for table, columns in table_columns().items():
+    for table, columns in (schemas or table_columns()).items():
         if table not in tables:
             fields = [field_schema(column) for column in columns]
             base.call("table-create", "--name", table, "--fields", encode(fields))
@@ -37,4 +37,4 @@ def provision(base: Base) -> None:
 
 if __name__ == "__main__":
     config = json.loads(resolve_project_path("data/feishu.json").read_text(encoding="utf-8"))
-    provision(Base(config["base_token"]))
+    provision(Base(config["base_token"]), {**table_columns(), **monthly_columns()})

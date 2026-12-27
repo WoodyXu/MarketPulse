@@ -19,6 +19,7 @@ Top-level fields:
 |---|---|---|---|
 | `generatedAt` | string | `build_dashboard_payload()` | Metadata only |
 | `startDate` | string | Caller argument | Metadata only |
+| `macroMonthly` | array | `macro.repository.load_monthly()` in YYYY-MM order, balances in 亿元, published growth in %, M1 minus M2 in percentage points | HTML and Feishu only |
 | `marketMetrics` | object | `load_index_charts()`, `load_market_metrics()` | HTML only |
 | `indexDeviation` | array | `load_index_charts()` | `ashare.indexDeviation` |
 | `shanghaiChiNextCloseSpread` | array | `load_shanghai_chinext_close_spread_data()` | HTML only |

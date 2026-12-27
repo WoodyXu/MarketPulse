@@ -31,7 +31,8 @@ def load_index_charts(conn: sqlite3.Connection, start_date: str) -> tuple[list[d
             continue
         close = prices[name]
         metrics = price_metrics(close)
-        positions[name] = chart_columns(index_position(close).join(metrics["percentile"]), start_date)
+        position = index_position(close).assign(close=close, percentile=metrics["percentile"])
+        positions[name] = chart_columns(position, start_date)
         metrics["close"] = close
         for row in metrics.loc[start_date:].dropna(subset=["deviation"]).itertuples():
             output.append({

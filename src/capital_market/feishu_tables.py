@@ -7,6 +7,7 @@ from config.index_code import index_dict
 MARKET = "沪深每日数据"
 INDICES = "指数每日数据"
 DATE = "交易日期"
+MONTH = "月份"
 TURNOVER = "沪深成交额（亿元）"
 MARGIN = "融资余额（亿元）"
 RATIO = "融资余额占流通市值"
@@ -37,7 +38,7 @@ def table_columns():
 
 
 def field_schema(name):
-    if name == DATE:
+    if name in (DATE, MONTH):
         return {"name": name, "type": "datetime", "style": {"format": "yyyy-MM-dd"}}
     if name == STOCKS:
         return {"name": name, "type": "text"}
@@ -83,3 +84,32 @@ def project_tables(conn: sqlite3.Connection, payload: dict) -> dict:
             label + "偏离度": point["deviation"],
         })
     return {MARKET: market, INDICES: indices}
+
+MONTHLY_FIELDS = {
+    "价格指数": {
+        "CPI同比（%）": "cpi_yoy", "PPI同比（%）": "ppi_yoy",
+        "综合PMI": "composite_pmi", "制造业PMI": "manufacturing_pmi",
+        "非制造业PMI": "non_manufacturing_pmi",
+    },
+    "金融数据": {
+        "社融存量（亿元）": "social_financing_100m",
+        "M2余额（亿元）": "m2_balance_100m", "M1余额（亿元）": "m1_balance_100m",
+        "社融存量同比（%）": "social_financing_yoy",
+        "M2同比（%）": "m2_yoy", "M1同比（%）": "m1_yoy",
+        "M1−M2剪刀差（百分点）": "m1_m2_spread",
+    },
+}
+
+
+def monthly_columns():
+    return {name: [MONTH, *fields] for name, fields in MONTHLY_FIELDS.items()}
+
+
+def project_monthly(rows):
+    tables = {}
+    for table, fields in MONTHLY_FIELDS.items():
+        tables[table] = {
+            row["month"] + "-01": {label: row[key] for label, key in fields.items()}
+            for row in rows if any(row[key] is not None for key in fields.values())
+        }
+    return tables

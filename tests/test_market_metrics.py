@@ -85,6 +85,7 @@ class MarketMetricsTest(unittest.TestCase):
             payload = build_dashboard_payload(conn, dates[-2], offline=True)
             metrics = payload["marketMetrics"]
             small = metrics["indices"]["A股-中证1000"]
+            self.assertEqual(small["close"], [1308, 1309])
             self.assertEqual(small["date"], dates[-2:])
             self.assertEqual(small["percentile"], [None, 1 / 1250])
             self.assertEqual(metrics["style"]["ratio"], [13.08, 13.09])
@@ -93,6 +94,9 @@ class MarketMetricsTest(unittest.TestCase):
             self.assertEqual(metrics["market"]["netFinancingRatio"], [.01, None])
             json.dumps(payload, allow_nan=False)
             html = generate_html(payload, folder, "index.html").read_text(encoding="utf-8")
+            self.assertIn('>主流指数跟踪</button>', html)
+            self.assertLess(html.index('["close", "收盘点位"'), html.index('["deviation", "MA60 偏离度"'))
+            self.assertIn('draw("close")', html)
             self.assertNotIn("÷", html)
             self.assertIn('class="fraction"', html)
             self.assertIn('fractionNote("收盘价", "近60个交易日平均收盘价"', html)

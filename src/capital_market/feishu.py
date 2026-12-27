@@ -9,7 +9,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from .feishu_tables import DATE, field_schema, project_tables, table_columns
+from .feishu_tables import DATE, field_schema, monthly_columns, project_monthly, project_tables, table_columns
 from .paths import resolve_project_path
 
 LOGGER = logging.getLogger(__name__)
@@ -59,7 +59,7 @@ class Base:
                 raise ValueError(f"{table} 分页返回异常")
             for record_id, values in zip(page["record_id_list"], rows):
                 record = dict(zip(page["fields"], values))
-                day = date.fromisoformat(record[DATE][:10]).isoformat()
+                day = date.fromisoformat(record[columns[0]][:10]).isoformat()
                 if day in existing:
                     raise ValueError(f"{table} 日期重复：{day}")
                 existing[day] = (record_id, record)
@@ -75,12 +75,12 @@ def equivalent(old, new):
     return old == new
 
 
-def changes(local, existing):
+def changes(local, existing, date_field=DATE):
     creates, updates = [], {}
     for day, values in sorted(local.items(), reverse=True):
         populated = {key: value for key, value in values.items() if value is not None}
         if day not in existing:
-            creates.append({DATE: day + " 00:00:00", **populated})
+            creates.append({date_field: day + " 00:00:00", **populated})
         else:
             record_id, old = existing[day]
             patch = {k: v for k, v in populated.items() if not equivalent(old.get(k), v)}
@@ -89,13 +89,17 @@ def changes(local, existing):
     return creates, updates
 
 
-def sync(conn, payload, config_path="data/feishu.json", dry_run=False):
+def sync(conn, payload, config_path="data/feishu.json", dry_run=False, macro_only=False):
     config = json.loads(resolve_project_path(config_path).read_text(encoding="utf-8"))
     base = Base(config["base_token"])
-    tables = project_tables(conn, payload)
-    for table, columns in table_columns().items():
+    tables = {} if macro_only else project_tables(conn, payload)
+    schemas = {} if macro_only else table_columns()
+    if payload.get("macroMonthly"):
+        tables.update(project_monthly(payload["macroMonthly"]))
+        schemas.update(monthly_columns())
+    for table, columns in schemas.items():
         existing = base.read_table(table, columns)
-        creates, updates = changes(tables[table], existing)
+        creates, updates = changes(tables[table], existing, columns[0])
         LOGGER.info("%s 现有 %d，新增 %d，修订 %d", table, len(existing), len(creates), len(updates))
         if dry_run:
             LOGGER.info("涉及修订字段：%s", sorted({key for patch in updates.values() for key in patch}))

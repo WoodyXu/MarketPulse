@@ -1,6 +1,7 @@
 import sqlite3
 from datetime import date, datetime, timedelta
 
+from .macro.repository import init_macro
 from .paths import resolve_project_path
 
 
@@ -64,6 +65,7 @@ def init_db(db_path: str) -> sqlite3.Connection:
         )
         """
     )
+    init_macro(conn)
     conn.commit()
     return conn
 

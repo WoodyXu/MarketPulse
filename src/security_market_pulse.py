@@ -19,6 +19,8 @@ from src.capital_market.indicators import (
     load_top_concentration_data,
     load_turnover_chart_data,
 )
+from src.capital_market.macro.repository import load_monthly
+from src.capital_market.macro.updates import update_macro
 from src.capital_market.metrics import load_market_metrics
 from src.capital_market.paths import resolve_project_path
 from src.capital_market.render import generate_html
@@ -54,6 +56,7 @@ def parse_args():
     parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR, help="网页输出目录")
     parser.add_argument("--output-name", default="index.html", help="网页文件名")
     parser.add_argument("--skip-fetch", action="store_true", help="跳过网络抓取，只用本地缓存生成网页")
+    parser.add_argument("--macro-only", action="store_true", help="仅更新和同步宏观数据，网页仍包含全部指标")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--sync-feishu", action="store_true", help="生成网页后同步资本市场到飞书")
     group.add_argument("--preview-feishu", action="store_true", help="只比对飞书差异，跳过行情更新")
@@ -74,6 +77,7 @@ def build_dashboard_payload(conn: sqlite3.Connection, start_date: str, *, offlin
         "generatedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "startDate": start_date,
         "indexDeviation": index_rows,
+        "macroMonthly": load_monthly(conn, start_date),
         "marketMetrics": {
             "indices": positions,
             "style": style,
@@ -102,6 +106,8 @@ def main():
         conn = init_db(args.db_path)
     try:
         if not args.skip_fetch:
+            update_macro(conn, args.start_date)
+        if not args.skip_fetch and not args.macro_only:
             update_ashare_daily_market_data(conn, args.start_date)
             update_top_concentration(conn, args.start_date)
             update_margin_balance(conn)
@@ -110,14 +116,14 @@ def main():
         if not args.preview_feishu:
             apply_stock_names(
                 payload, resolve_project_path(args.db_path).with_suffix(".names.json"),
-                None if args.skip_fetch else fetch_ashare_stock_code_name_from_akshare,
+                None if args.skip_fetch or args.macro_only else fetch_ashare_stock_code_name_from_akshare,
             )
             output_path = generate_html(payload, args.output_dir, args.output_name)
             print(output_path)
         if args.sync_feishu or args.preview_feishu:
             from src.capital_market.feishu import sync
 
-            sync(conn, payload, dry_run=args.preview_feishu)
+            sync(conn, payload, dry_run=args.preview_feishu, macro_only=args.macro_only)
     finally:
         conn.close()
 

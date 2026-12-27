@@ -191,6 +191,12 @@
       stroke-width: 1;
       stroke-dasharray: 4 4;
     }
+    #pmiChart .reference-line { stroke: #608278; stroke-width: 1.4; }
+    #macroPanel .chart-latest { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    #macroPanel .chart-latest span { white-space: nowrap; }
+    #financeLegend .swatch.dashed {
+      background: repeating-linear-gradient(to right, #9B497E 0 6px, transparent 6px 9px) !important;
+    }
     .zero-line {
       stroke: rgba(203, 162, 88, 0.4);
       stroke-width: 1.2;
@@ -252,6 +258,27 @@
       color: var(--text-soft);
       font-size: 13px;
     }
+    .legend:has(button) { gap: 8px; }
+    .legend button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      color: var(--text-soft);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .legend button:hover, .legend button[aria-pressed="true"] {
+      color: var(--accent-2);
+      border-color: var(--accent);
+      background: #edf7f1;
+    }
+    .legend button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .swatch {
       width: 20px;
       height: 4px;
@@ -284,9 +311,12 @@
     .tab-button { white-space: nowrap; }
     .metric-strip {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 8px;
       margin-bottom: 16px;
+    }
+    @media (min-width: 769px) and (max-width: 1024px) {
+      .metric-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     .metric-strip button {
       display: grid;
@@ -342,7 +372,6 @@
       .metric-explanation { flex-basis: 100%; }
       .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .metric-strip button { padding: 8px; font-size: 12px; }
-      .metric-strip button:first-child { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
       .metric-strip strong { font-size: 16px; }
       .chart-header { flex-wrap: wrap; gap: 6px; }
       .chart-latest { text-align: left; }
@@ -365,15 +394,17 @@
   </header>
   <main>
     <nav class="tabs" aria-label="图表分类">
-      <button class="tab-button" type="button" data-tab="indexPanel" aria-selected="true">指数 MA60 偏离度</button>
+      <button class="tab-button" type="button" data-tab="indexPanel" aria-selected="true">主流指数跟踪</button>
       <button class="tab-button" type="button" data-tab="stylePanel" aria-selected="false">市场风格跟踪</button>
       <button class="tab-button" type="button" data-tab="marginPanel" aria-selected="false">融资余额与流通市值占比</button>
       <button class="tab-button" type="button" data-tab="turnoverPanel" aria-selected="false">沪深成交金额</button>
       <button class="tab-button" type="button" data-tab="topConcentrationPanel" aria-selected="false">沪深成交集中度</button>
+      <button class="tab-button" type="button" data-tab="macroPanel" aria-selected="false">宏观数据</button>
     </nav>
 
     <div class="tab-panel active index-panel" id="indexPanel"></div>
 
+    <div class="tab-panel" id="macroPanel"></div>
     <div class="tab-panel" id="stylePanel"></div>
 
     <div class="tab-panel" id="marginPanel">
@@ -403,7 +434,7 @@
           <h2 class="chart-title">沪深成交金额</h2>
           <div class="chart-latest" id="turnoverLatest"></div>
         </div>
-        <p class="metric-note">左轴为沪深两市当日成交金额之和，越高表示成交越活跃，越低则越清淡。右轴为沪深300收盘点位，反映大盘股整体走势。</p>
+        <p class="metric-note">两条曲线同时显示时，左轴为沪深两市当日成交金额之和，越高表示成交越活跃，越低则越清淡。右轴为沪深300收盘点位。单独查看时使用左轴。</p>
         <div class="chart" id="turnoverChart"></div>
         <div class="legend" id="turnoverLegend"></div>
       </div>
@@ -604,13 +635,62 @@
     }
 
     function renderLineChart(options) {
-      const container = document.getElementById(options.containerId);
       const legend = document.getElementById(options.legendId);
+      const series = options.series.filter(item => item.points.length).map((item, index) => ({
+        ...item, color: item.color || colors[index % colors.length]
+      }));
+      legend.replaceChildren();
+      if (series.length < 2) {
+        if (series.length) legend.append(legendItem(series[0], false));
+        drawSeries(options, series);
+        return;
+      }
+
+      legend.setAttribute("role", "group");
+      legend.setAttribute("aria-label", options.title + "，选择单条曲线");
+      const buttons = [null, ...series].map(item => legendItem(item, true));
+      legend.append(...buttons);
+      let selected = 0;
+      function select(index) {
+        selected = index === selected ? 0 : index;
+        buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === selected)));
+        drawSeries(options, selected ? [series[selected - 1]] : series);
+      }
+      buttons.forEach((button, index) => button.addEventListener("click", () => select(index)));
+      select(0);
+    }
+
+    function legendItem(item, interactive) {
+      const label = document.createElement(interactive ? "button" : "span");
+      if (interactive) {
+        label.type = "button";
+        label.title = item ? "单独查看，再次点击显示全部" : "显示全部曲线";
+      }
+      if (item) {
+        const swatch = document.createElement("i");
+        swatch.className = item.dashed ? "swatch dashed" : "swatch";
+        swatch.style.background = item.color;
+        label.append(swatch, item.name);
+      } else {
+        label.textContent = "全部";
+      }
+      return label;
+    }
+
+    function drawSeries(options, rawSeries) {
+      const container = document.getElementById(options.containerId);
       const latest = options.latestId && document.getElementById(options.latestId);
-      const rawSeries = options.series.filter(item => item.points.length);
+      if (options.rightAxis && rawSeries.length === 1) {
+        const [only] = rawSeries;
+        if (only.axis === "right") {
+          options = { ...options, leftFormat: options.rightFormat, leftDomainMode: options.rightDomainMode };
+        }
+        options = { ...options, rightAxis: false };
+        rawSeries = [{ ...only, axis: "left" }];
+      }
+      if (options.visibleAxis) options = { ...options, ...options.visibleAxis(rawSeries) };
       if (!rawSeries.length) {
         container.innerHTML = '<div class="empty"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>暂无可绘制数据</div>';
-        legend.innerHTML = "";
         if (latest) latest.textContent = "";
         return;
       }
@@ -679,7 +759,7 @@
           axis.appendChild(make("text", { x: width - margin.right + 12, y: y + 4 }, options.rightFormat(value)));
         });
       }
-      const dateTicks = ticks(xMin, xMax, Math.min(7, Math.max(2, Math.floor(plotW / 130))));
+      const dateTicks = xMin === xMax ? [xMin] : ticks(xMin, xMax, Math.min(7, Math.max(2, Math.floor(plotW / 130))));
       dateTicks.forEach(value => {
         const d = new Date(value);
         axis.appendChild(make("text", { x: xScale(value), y: height - 16, "text-anchor": "middle" }, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`));
@@ -697,8 +777,13 @@
         }
       }
 
-        rawSeries.forEach((series, index) => {
+      rawSeries.forEach(series => {
         const scaleY = series.axis === "right" ? yRight : yLeft;
+        if (series.points.length === 1) {
+          const point = series.points[0];
+          svg.appendChild(make("circle", { cx: xScale(parseDate(point.date).getTime()),
+            cy: scaleY(point.value), r: 4, fill: series.color }));
+        }
         const d = series.points.map((point, pointIndex) => {
           const command = pointIndex === 0 || point.breakBefore ? "M" : "L";
           return `${command}${xScale(parseDate(point.date).getTime()).toFixed(2)},${clampY(scaleY(Number(point.value))).toFixed(2)}`;
@@ -706,8 +791,9 @@
         svg.appendChild(make("path", {
           d,
           fill: "none",
-          stroke: series.color || colors[index % colors.length],
+          stroke: series.color,
           "stroke-width": options.lineWidth || 2,
+          "stroke-dasharray": series.dashed ? "6 4" : "none",
           "stroke-linejoin": "round",
           "stroke-linecap": "round"
         }));
@@ -781,16 +867,18 @@
         setAttrs(hoverLine, { opacity: 0 });
       });
 
-      legend.innerHTML = rawSeries.map((series, index) => {
-        const color = series.color || colors[index % colors.length];
-        const axisLabel = options.rightAxis ? (series.axis === "right" ? "右轴" : "左轴") : "";
-        const name = axisLabel ? `${series.name}（${axisLabel}）` : series.name;
-        return `<span><i class="swatch" style="background:${color}"></i>${name}</span>`;
-      }).join("");
-
       if (latest) {
         const latestDate = dates[dates.length - 1];
-        latest.textContent = options.latestText(latestDate, byDate.get(latestDate));
+        const summary = options.latestText(latestDate, byDate.get(latestDate));
+        if (Array.isArray(summary)) {
+          latest.replaceChildren(...summary.map(text => {
+            const label = document.createElement("span");
+            label.textContent = text;
+            return label;
+          }));
+        } else {
+          latest.textContent = summary;
+        }
       }
     }
 
@@ -807,6 +895,7 @@
     }
 
     const indexMetrics = [
+      ["close", "收盘点位", "各交易日收盘时的指数点位，单位为点。"],
       ["deviation", "MA60 偏离度", fractionNote("收盘价", "近60个交易日平均收盘价", "正值越大，价格高出均线越多。负值越低，价格低于均线越多。", "− 1")],
       ["percentile", "偏离度五年分位", percentileNote("MA60 偏离度", "越高表示相对自身历史越热，越低则越冷。")],
       ["drawdown1y", "一年回撤", fractionNote("收盘价", "近250个交易日最高收盘价", "越接近0，越靠近一年高点，数值越低，回撤越深。", "− 1")],
@@ -873,18 +962,17 @@
         if (!grouped.has(row.series)) grouped.set(row.series, []);
         grouped.get(row.series).push({ date: row.date, value: row.deviation, close: row.close, ma60: row.ma60, series: row.series });
       });
-      return Array.from(grouped, ([name, points]) => ({
-        name,
-        color: colors[grouped.size % colors.length],
-        points: points.sort((a, b) => a.date.localeCompare(b.date))
-      }));
+      return grouped;
     }
 
     function renderIndexCharts() {
       if (renderedTabs.has("index")) return;
       renderedTabs.add("index");
       const panel = document.getElementById("indexPanel");
-      const groups = groupIndexRows(payload.indexDeviation);
+      const deviations = groupIndexRows(payload.indexDeviation);
+      const groups = Object.entries(payload.marketMetrics.indices)
+        .filter(([, columns]) => columns.date.length)
+        .map(([name, columns]) => ({ name, columns, points: deviations.get(name) || [] }));
       if (!groups.length) {
         panel.innerHTML = '<div class="empty"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>暂无可绘制数据</div>';
         return;
@@ -901,13 +989,13 @@
         </div>
       `).join("");
       groups.forEach((group, index) => {
-        const columns = payload.marketMetrics.indices[group.name];
+        const { columns } = group;
         const strip = document.getElementById(`indexMetrics${index}`);
         const last = columns.date.length - 1;
         strip.innerHTML = indexMetrics.map(([key, label]) => {
-          const value = key === "deviation" ? group.points.at(-1).value : columns[key][last];
+          const value = key === "deviation" ? group.points.at(-1)?.value : columns[key][last];
           return `<button type="button" data-metric="${key}" aria-controls="indexChart${index}">
-            ${label}<strong>${optionalPercent(value)}</strong></button>`;
+            ${label}<strong>${key === "close" ? fmtNumber(value) : optionalPercent(value)}</strong></button>`;
         }).join("");
         const dateIndex = new Map(columns.date.map((date, i) => [date, i]));
         function draw(key) {
@@ -917,9 +1005,10 @@
           const [, label, description] = indexMetrics.find(item => item[0] === key);
           document.getElementById(`indexNote${index}`).innerHTML = description;
           const points = key === "deviation" ? group.points : metricPoints(columns, key);
-          let axis = { referenceLines: [0] };
+          const format = key === "close" ? fmtNumber : fmtPercent;
+          let axis = key === "close" ? {} : { referenceLines: [0] };
           if (key === "percentile") axis = percentileAxis;
-          if (key === "deviation") {
+          if (key === "deviation" && points.length) {
             const steps = percentStepTicks(points.map(point => point.value), 0.05);
             axis = { leftDomain: [steps[0], steps.at(-1)], leftTicks: steps, referenceLines: steps };
           }
@@ -929,12 +1018,12 @@
             title: `${group.name} ${label}`,
             series: [{ name: label, color: "#00754A", points }],
             ...axis,
-            leftFormat: fmtPercent,
+            leftFormat: format,
             latestAnnotation: true,
-            latestAnnotationFormat: point => fmtPercent(point.value),
+            latestAnnotationFormat: point => format(point.value),
             tooltip: (date, rows) => {
               const point = rows[0];
-              if (key !== "deviation") return `<strong>${date}</strong>${label}：${fmtPercent(point.value)}`;
+              if (key !== "deviation") return `<strong>${date}</strong>${label}：${format(point.value)}`;
               const rank = columns.percentile[dateIndex.get(date)];
               return `<strong>${date}</strong>偏离度：${fmtPercent(point.value)}<br>五年分位：${optionalPercent(rank)}<br>收盘：${fmtNumber(point.close)}<br>MA60：${fmtNumber(point.ma60)}`;
             }
@@ -944,7 +1033,7 @@
           const button = event.target.closest("button");
           if (button) draw(button.dataset.metric);
         });
-        draw("deviation");
+        draw("close");
       });
     }
 
@@ -1020,6 +1109,9 @@
     function renderTurnoverChart() {
       if (renderedTabs.has("turnover")) return;
       renderedTabs.add("turnover");
+      const pointsFor = (key, label, unit) => payload.turnover.map(row => ({
+        date: row.date, value: row[key], label: label + " " + fmtNumber(row[key]) + unit
+      }));
       renderLineChart({
         containerId: "turnoverChart",
         legendId: "turnoverLegend",
@@ -1030,13 +1122,13 @@
         rightDomainMode: "zeroMin",
         areaSeries: "沪深合计成交金额（亿元）",
         series: [
-          { name: "沪深合计成交金额（亿元）", color: "#00754A", points: payload.turnover.map(row => ({ date: row.date, value: row.totalAmount100m })) },
-          { name: "沪深300点位", color: "#8b5cf6", axis: "right", points: payload.turnover.map(row => ({ date: row.date, value: row.hs300Close })) }
+          { name: "沪深合计成交金额（亿元）", color: "#00754A", points: pointsFor("totalAmount100m", "成交金额", " 亿元") },
+          { name: "沪深300点位", color: "#8b5cf6", axis: "right", points: pointsFor("hs300Close", "沪深300", " 点") }
         ],
         leftFormat: value => fmtNumber(value, 0),
         rightFormat: value => fmtNumber(value, 0),
-        tooltip: (date, points) => `<strong>${date}</strong>成交金额：${fmtNumber(points[0]?.value || 0, 2)} 亿元<br>沪深300：${fmtNumber(points[1]?.value || 0, 2)}`,
-        latestText: (date, points) => `${date}　成交金额 ${fmtNumber(points[0]?.value || 0, 2)} 亿元　沪深300 ${fmtNumber(points[1]?.value || 0, 2)}`
+        tooltip: (date, points) => "<strong>" + date + "</strong>" + points.map(p => p.label).join("<br>"),
+        latestText: (date, points) => [date, ...points.map(p => p.label)].join("　")
       });
       const market = payload.marketMetrics.market;
       addMetricChart("turnoverPanel", market, "intensity", "单日市场成交强度",
@@ -1133,6 +1225,66 @@
       });
     }
 
+    function renderMacroCharts() {
+      if (renderedTabs.has("macro")) return;
+      renderedTabs.add("macro");
+      const rows = payload.macroMonthly || [];
+      const palette = ["#00754A", "#B46A17", "#4869B0", "#9B497E"];
+      const percent = value => fmtNumber(value, 1) + "%";
+      const index = value => fmtNumber(value, 1);
+      const spread = value => fmtNumber(value, 1) + " 个百分点";
+
+      function draw(key, title, note, fields, reference, axisUnit) {
+        addChartCard("macroPanel", key, title, note);
+        const series = fields.map(([field, name, format, balance], i) => {
+          const points = [];
+          let previous;
+          for (const row of rows) {
+            const value = row[field];
+            if (!Number.isFinite(value)) continue;
+            const [year, month] = row.month.split("-").map(Number);
+            const ordinal = year * 12 + month;
+            const amount = Number.isFinite(row[balance]) ? " · " + fmtNumber(row[balance] / 10000) + " 万亿元" : "";
+            points.push({
+              date: row.month + "-01", value, breakBefore: ordinal !== previous + 1,
+              label: name + " " + format(value), amount
+            });
+            previous = ordinal;
+          }
+          return { name, points, color: palette[i], dashed: field === "m1_m2_spread" };
+        });
+        function visibleAxis(visible) {
+          const values = visible.flatMap(item => item.points.map(point => point.value));
+          const [low, high] = extent([reference, ...values]);
+          const step = Math.max(0.5, Math.ceil((high - low) / 5 * 2) / 2);
+          const start = reference + Math.floor((low - reference) / step) * step;
+          const count = Math.max(1, Math.ceil((high - start) / step));
+          const end = start + count * step;
+          return { leftDomain: [start, end], leftTicks: ticks(start, end, count + 1) };
+        }
+        renderLineChart({
+          title, series, containerId: key + "Chart", legendId: key + "Legend", latestId: key + "Latest",
+          referenceLines: [reference], visibleAxis,
+          leftFormat: value => value + axisUnit,
+          latestText: (date, points) => [date.slice(0, 7), ...points.map(p => p.label)],
+          tooltip: (date, points) => [date.slice(0, 7), ...points.map(p => p.label + p.amount)].join("<br>")
+        });
+      }
+
+      draw("prices", "中国 CPI 与 PPI 同比", "CPI 反映居民消费价格变化，PPI 反映工业生产者出厂价格变化。零线上方表示高于上年同月。", [
+        ["cpi_yoy", "CPI", percent], ["ppi_yoy", "PPI", percent]
+      ], 0, "%");
+      draw("pmi", "中国采购经理指数", "50 为荣枯线。综合 PMI 采用统计局综合 PMI 产出指数，非制造业采用商务活动指数。", [
+        ["composite_pmi", "综合 PMI", index], ["manufacturing_pmi", "制造业 PMI", index],
+        ["non_manufacturing_pmi", "非制造业 PMI", index]
+      ], 50, "");
+      draw("finance", "社融存量与货币供应量同比", "实线为公布的同比增速（%）。虚线为 M1 同比减 M2 同比（百分点），负值表示 M1 增速低于 M2。", [
+        ["social_financing_yoy", "社融存量", percent, "social_financing_100m"],
+        ["m2_yoy", "M2", percent, "m2_balance_100m"], ["m1_yoy", "M1", percent, "m1_balance_100m"],
+        ["m1_m2_spread", "剪刀差", spread]
+      ], 0, "");
+    }
+
     function renderTab(tabId) {
       if (tabId === "indexPanel") {
         renderIndexCharts();
@@ -1144,6 +1296,8 @@
         renderTurnoverChart();
       } else if (tabId === "topConcentrationPanel") {
         renderTopConcentrationChart();
+      } else if (tabId === "macroPanel") {
+        renderMacroCharts();
       }
     }
 
