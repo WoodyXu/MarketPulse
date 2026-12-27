@@ -13,12 +13,13 @@ sys.path.insert(0, project_root_text)
 
 from config.consts import START_DATE  # noqa: E402
 from src.capital_market.indicators import (
-    load_index_chart_data,
+    load_index_charts,
     load_margin_chart_data,
     load_shanghai_chinext_close_spread_data,
     load_top_concentration_data,
     load_turnover_chart_data,
 )
+from src.capital_market.metrics import load_market_metrics
 from src.capital_market.paths import resolve_project_path
 from src.capital_market.render import generate_html
 from src.capital_market.stock_names import apply_stock_names
@@ -68,10 +69,16 @@ def validate_date(date_text: str) -> None:
 
 
 def build_dashboard_payload(conn: sqlite3.Connection, start_date: str, *, offline=False) -> dict:
+    index_rows, positions, style = load_index_charts(conn, start_date)
     return {
         "generatedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "startDate": start_date,
-        "indexDeviation": load_index_chart_data(conn, start_date),
+        "indexDeviation": index_rows,
+        "marketMetrics": {
+            "indices": positions,
+            "style": style,
+            "market": load_market_metrics(conn, start_date),
+        },
         "shanghaiChiNextCloseSpread": load_shanghai_chinext_close_spread_data(conn, start_date),
         "turnover": load_turnover_chart_data(conn, start_date),
         "margin": load_margin_chart_data(conn, start_date),

@@ -19,11 +19,20 @@ Top-level fields:
 |---|---|---|---|
 | `generatedAt` | string | `build_dashboard_payload()` | Metadata only |
 | `startDate` | string | Caller argument | Metadata only |
-| `indexDeviation` | array | `load_index_chart_data()` | `ashare.indexDeviation` |
+| `marketMetrics` | object | `load_index_charts()`, `load_market_metrics()` | HTML only |
+| `indexDeviation` | array | `load_index_charts()` | `ashare.indexDeviation` |
 | `shanghaiChiNextCloseSpread` | array | `load_shanghai_chinext_close_spread_data()` | HTML only |
 | `turnover` | array | `load_turnover_chart_data()` | `ashare.turnover` |
 | `margin` | array | `load_margin_chart_data()` | `ashare.margin` |
 | `topConcentration` | object | `load_top_concentration_data()` | `ashare.topConcentration` |
+
+### `marketMetrics`
+
+Each group stores parallel arrays aligned by its ascending `date` column. Ratios and percentiles are fractions. Missing values are JSON null. The cloud section whitelist excludes this object.
+
+- `indices[series]` contains `percentile` for MA60 deviation, `drawdown1y`, `drawdown3y` and `gainFromLow`.
+- `style` contains `ratio` (CSI 1000 / CSI 300), `ma60`, `deviation` and its `percentile` on common dates.
+- `market` contains `intensity`, `multiple`, `leveragePercentile` and `netFinancingRatio`.
 
 ### `indexDeviation`
 
@@ -41,7 +50,7 @@ Array element fields:
 
 ### `shanghaiChiNextCloseSpread`
 
-Used only by the capital market HTML "老登小登差" tab. It is not exposed by the mini program cloud-function section whitelist.
+Used only by the capital market HTML "市场风格跟踪" tab alongside the three size-style charts. It is not exposed by the mini program cloud-function section whitelist.
 
 Array element fields:
 

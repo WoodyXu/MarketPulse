@@ -280,7 +280,72 @@
     .index-panel .chart {
       height: 360px;
     }
+    .tabs { overflow-x: auto; }
+    .tab-button { white-space: nowrap; }
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .metric-strip button {
+      display: grid;
+      gap: 4px;
+      font: inherit;
+      text-align: left;
+      padding: 10px 14px;
+      color: var(--text-soft);
+      border: 1px solid var(--grid);
+      border-radius: 9px;
+      background: white;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .metric-strip strong {
+      font-size: 19px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .metric-strip button:hover { border-color: var(--accent); }
+    .metric-strip button[aria-pressed="true"] {
+      background: #ecf6f1;
+      border-color: #83bba5;
+    }
+    .metric-strip button[aria-pressed="true"] strong { color: var(--accent-2); }
+    .metric-note {
+      color: var(--text-soft);
+      font-size: 13px;
+      margin: 0 0 16px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      line-height: 1.65;
+    }
+    .formula {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 100%;
+      color: var(--accent-4);
+      font-weight: 500;
+      line-height: 1.45;
+    }
+    .fraction { display: grid; text-align: center; min-width: 0; }
+    .fraction > span { padding: 4px 8px; }
+    .fraction > span + span { border-top: 1px solid currentColor; }
+    .formula-tail { white-space: nowrap; font-size: 15px; }
+    .metric-explanation { flex: 1 1 280px; }
     @media (max-width: 768px) {
+      .formula { margin-inline: auto; }
+      .metric-explanation { flex-basis: 100%; }
+      .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric-strip button { padding: 8px; font-size: 12px; }
+      .metric-strip button:first-child { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+      .metric-strip strong { font-size: 16px; }
+      .chart-header { flex-wrap: wrap; gap: 6px; }
+      .chart-latest { text-align: left; }
       header { padding: 32px 20px 24px; }
       h1 { font-size: 26px; }
       main { padding: 0 20px 32px; }
@@ -301,13 +366,15 @@
   <main>
     <nav class="tabs" aria-label="图表分类">
       <button class="tab-button" type="button" data-tab="indexPanel" aria-selected="true">指数 MA60 偏离度</button>
+      <button class="tab-button" type="button" data-tab="stylePanel" aria-selected="false">市场风格跟踪</button>
       <button class="tab-button" type="button" data-tab="marginPanel" aria-selected="false">融资余额与流通市值占比</button>
       <button class="tab-button" type="button" data-tab="turnoverPanel" aria-selected="false">沪深成交金额</button>
       <button class="tab-button" type="button" data-tab="topConcentrationPanel" aria-selected="false">沪深成交集中度</button>
-      <button class="tab-button" type="button" data-tab="shanghaiChiNextCloseSpreadPanel" aria-selected="false">老登小登差</button>
     </nav>
 
     <div class="tab-panel active index-panel" id="indexPanel"></div>
+
+    <div class="tab-panel" id="stylePanel"></div>
 
     <div class="tab-panel" id="marginPanel">
       <div class="chart-card">
@@ -315,14 +382,16 @@
           <h2 class="chart-title">沪深市场融资余额</h2>
           <div class="chart-latest" id="marginBalanceLatest"></div>
         </div>
+        <p class="metric-note">沪市与深市当日收盘后的融资余额之和。数值越高，尚未偿还的融资规模越大，越低则越小。</p>
         <div class="chart" id="marginBalanceChart"></div>
         <div class="legend" id="marginBalanceLegend"></div>
       </div>
       <div class="chart-card">
         <div class="chart-header">
-          <h2 class="chart-title">沪深市场融资余额/流通市值</h2>
+          <h2 class="chart-title">沪深市场融资余额占流通市值比例</h2>
           <div class="chart-latest" id="marginRatioLatest"></div>
         </div>
+        <p class="metric-note" id="marginRatioNote"></p>
         <div class="chart" id="marginRatioChart"></div>
         <div class="legend" id="marginRatioLegend"></div>
       </div>
@@ -334,6 +403,7 @@
           <h2 class="chart-title">沪深成交金额</h2>
           <div class="chart-latest" id="turnoverLatest"></div>
         </div>
+        <p class="metric-note">左轴为沪深两市当日成交金额之和，越高表示成交越活跃，越低则越清淡。右轴为沪深300收盘点位，反映大盘股整体走势。</p>
         <div class="chart" id="turnoverChart"></div>
         <div class="legend" id="turnoverLegend"></div>
       </div>
@@ -345,6 +415,7 @@
           <h2 class="chart-title">Top5%成交集中度</h2>
           <div class="chart-latest" id="topConcentrationLatest"></div>
         </div>
+        <p class="metric-note" id="topConcentrationNote"></p>
         <div class="chart" id="topConcentrationChart"></div>
         <div class="legend" id="topConcentrationLegend"></div>
       </div>
@@ -353,18 +424,8 @@
           <h2 class="chart-title">最近五个交易日成交金额 Top5 股票</h2>
           <div class="chart-latest"></div>
         </div>
+        <p class="metric-note">每个交易日按沪深个股成交额从高到低取前5名。排名越靠前，成交额越大。涨跌幅为当日价格变动比例，正值表示上涨，负值表示下跌。</p>
         <div class="top-stock-grid" id="topStockTables"></div>
-      </div>
-    </div>
-
-    <div class="tab-panel" id="shanghaiChiNextCloseSpreadPanel">
-      <div class="chart-card">
-        <div class="chart-header">
-          <h2 class="chart-title">上证指数-创业板指</h2>
-          <div class="chart-latest" id="shanghaiChiNextCloseSpreadLatest"></div>
-        </div>
-        <div class="chart" id="shanghaiChiNextCloseSpreadChart"></div>
-        <div class="legend" id="shanghaiChiNextCloseSpreadLegend"></div>
       </div>
     </div>
   </main>
@@ -639,7 +700,7 @@
         rawSeries.forEach((series, index) => {
         const scaleY = series.axis === "right" ? yRight : yLeft;
         const d = series.points.map((point, pointIndex) => {
-          const command = pointIndex === 0 ? "M" : "L";
+          const command = pointIndex === 0 || point.breakBefore ? "M" : "L";
           return `${command}${xScale(parseDate(point.date).getTime()).toFixed(2)},${clampY(scaleY(Number(point.value))).toFixed(2)}`;
         }).join(" ");
         svg.appendChild(make("path", {
@@ -657,7 +718,7 @@
         const point = series.points[series.points.length - 1];
         const x = xScale(parseDate(point.date).getTime());
         const y = clampY(yLeft(Number(point.value)));
-        const labelX = x;
+        const labelX = Math.min(x, width - 42);
         const labelY = margin.top + 22;
         svg.appendChild(make("line", { class: "latest-guide", x1: x, x2: x, y1: labelY + 24, y2: y }));
         svg.appendChild(make("circle", { class: "latest-marker", cx: x, cy: y, r: 5 }));
@@ -733,6 +794,79 @@
       }
     }
 
+    // Only template-owned labels are used here. Chart data stays out of the markup.
+    function fractionNote(numerator, denominator, explanation, tail = "") {
+      return `<span class="formula" role="math" aria-label="${numerator} 除以 ${denominator} ${tail}">
+        <span class="fraction"><span>${numerator}</span><span>${denominator}</span></span>
+        ${tail ? `<span class="formula-tail">${tail}</span>` : ""}
+      </span><span class="metric-explanation">${explanation}</span>`;
+    }
+
+    function percentileNote(metric, explanation) {
+      return fractionNote(`${metric}在近1250个交易日的升序排名`, "1250", explanation, "× 100%");
+    }
+
+    const indexMetrics = [
+      ["deviation", "MA60 偏离度", fractionNote("收盘价", "近60个交易日平均收盘价", "正值越大，价格高出均线越多。负值越低，价格低于均线越多。", "− 1")],
+      ["percentile", "偏离度五年分位", percentileNote("MA60 偏离度", "越高表示相对自身历史越热，越低则越冷。")],
+      ["drawdown1y", "一年回撤", fractionNote("收盘价", "近250个交易日最高收盘价", "越接近0，越靠近一年高点，数值越低，回撤越深。", "− 1")],
+      ["drawdown3y", "三年回撤", fractionNote("收盘价", "近750个交易日最高收盘价", "越接近0，越靠近三年高点，数值越低，回撤越深。", "− 1")],
+      ["gainFromLow", "距一年低点涨幅", fractionNote("收盘价", "近250个交易日最低收盘价", "越高表示从低点涨得越多，越接近0则越靠近一年低点。", "− 1")]
+    ];
+    const optionalPercent = value => Number.isFinite(value) ? fmtPercent(value) : "—";
+    const percentileAxis = {
+      leftDomain: [0, 1], leftTicks: [0, .2, .4, .6, .8, 1], referenceLines: [.2, .8]
+    };
+
+    function metricPoints(columns, key) {
+      const points = [];
+      columns.date.forEach((date, i) => {
+        const value = columns[key][i];
+        if (Number.isFinite(value)) {
+          points.push({ date, value, breakBefore: !Number.isFinite(columns[key][i - 1]) });
+        }
+      });
+      return points;
+    }
+
+    function addChartCard(panelId, key, title, description) {
+      document.getElementById(panelId).insertAdjacentHTML("beforeend", `
+        <div class="chart-card">
+          <div class="chart-header">
+            <h2 class="chart-title">${title}</h2>
+            <div class="chart-latest" id="${key}Latest"></div>
+          </div>
+          <p class="metric-note">${description}</p>
+          <div class="chart" id="${key}Chart"></div>
+          <div class="legend" id="${key}Legend"></div>
+        </div>`);
+    }
+
+    function addMetricChart(panelId, columns, key, title, description, format = fmtPercent, axis = {}) {
+      addChartCard(panelId, key, title, description);
+      renderLineChart({
+        containerId: key + "Chart", latestId: key + "Latest", legendId: key + "Legend",
+        title, series: [{ name: title, points: metricPoints(columns, key) }],
+        leftFormat: format,
+        tooltip: (date, points) => `<strong>${date}</strong>${title}：${format(points[0].value)}`,
+        latestText: (date, points) => `${date}　${format(points[0].value)}`,
+        ...axis
+      });
+    }
+
+    function renderStyleCharts() {
+      if (renderedTabs.has("style")) return;
+      renderedTabs.add("style");
+      const style = payload.marketMetrics.style;
+      addMetricChart("stylePanel", style, "ratio", "大小盘风格指数",
+        fractionNote("中证1000收盘价", "沪深300收盘价", "仅使用共同交易日。比值上升表示小盘相对走强，下降表示大盘相对走强。"), value => fmtNumber(value, 4));
+      addMetricChart("stylePanel", style, "deviation", "风格偏离度",
+        fractionNote("风格指数", "风格指数的60日均值", "高于0表示小盘相对表现强于近60日平均水平，低于0则偏向大盘。", "− 1"), fmtPercent, { referenceLines: [0] });
+      addMetricChart("stylePanel", style, "percentile", "风格温度",
+        percentileNote("风格偏离度", "仅使用共同交易日。分位越高，小盘相对越热，越低则大盘相对越热。"), fmtPercent, percentileAxis);
+      renderShanghaiChiNextCloseSpreadChart();
+    }
+
     function groupIndexRows(rows) {
       const grouped = new Map();
       rows.forEach(row => {
@@ -755,36 +889,72 @@
         panel.innerHTML = '<div class="empty"><svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>暂无可绘制数据</div>';
         return;
       }
-      panel.innerHTML = groups.map((group, index) => `
+      panel.innerHTML = '<p class="metric-note">点击指标切换走势和说明。历史不足时显示「—」。</p>' + groups.map((group, index) => `
         <div class="chart-card">
           <div class="chart-header">
             <h2 class="chart-title">${group.name}</h2>
           </div>
+          <div class="metric-strip" id="indexMetrics${index}" role="group" aria-label="${group.name}指标"></div>
+          <p class="metric-note" id="indexNote${index}" aria-live="polite"></p>
           <div class="chart" id="indexChart${index}"></div>
           <div class="legend" id="indexLegend${index}"></div>
         </div>
       `).join("");
       groups.forEach((group, index) => {
-        const deviationTicks = percentStepTicks(group.points.map(point => Number(point.value)), 0.05);
-        renderLineChart({
-          containerId: `indexChart${index}`,
-          legendId: `indexLegend${index}`,
-          title: `${group.name} MA60 偏离度`,
-          series: [{ name: "MA60 偏离度", color: "#00754A", points: group.points }],
-          leftDomain: [deviationTicks[0], deviationTicks[deviationTicks.length - 1]],
-          leftTicks: deviationTicks,
-          referenceLines: deviationTicks,
-          leftFormat: fmtPercent,
-          latestAnnotation: true,
-          latestAnnotationFormat: point => fmtPercent(point.value),
-          tooltip: (date, points) => `<strong>${date}</strong>偏离度：${fmtPercent(points[0]?.value || 0)}<br>收盘：${fmtNumber(points[0]?.close || 0, 2)}<br>MA60：${fmtNumber(points[0]?.ma60 || 0, 2)}`
+        const columns = payload.marketMetrics.indices[group.name];
+        const strip = document.getElementById(`indexMetrics${index}`);
+        const last = columns.date.length - 1;
+        strip.innerHTML = indexMetrics.map(([key, label]) => {
+          const value = key === "deviation" ? group.points.at(-1).value : columns[key][last];
+          return `<button type="button" data-metric="${key}" aria-controls="indexChart${index}">
+            ${label}<strong>${optionalPercent(value)}</strong></button>`;
+        }).join("");
+        const dateIndex = new Map(columns.date.map((date, i) => [date, i]));
+        function draw(key) {
+          for (const button of strip.children) {
+            button.setAttribute("aria-pressed", String(button.dataset.metric === key));
+          }
+          const [, label, description] = indexMetrics.find(item => item[0] === key);
+          document.getElementById(`indexNote${index}`).innerHTML = description;
+          const points = key === "deviation" ? group.points : metricPoints(columns, key);
+          let axis = { referenceLines: [0] };
+          if (key === "percentile") axis = percentileAxis;
+          if (key === "deviation") {
+            const steps = percentStepTicks(points.map(point => point.value), 0.05);
+            axis = { leftDomain: [steps[0], steps.at(-1)], leftTicks: steps, referenceLines: steps };
+          }
+          renderLineChart({
+            containerId: `indexChart${index}`,
+            legendId: `indexLegend${index}`,
+            title: `${group.name} ${label}`,
+            series: [{ name: label, color: "#00754A", points }],
+            ...axis,
+            leftFormat: fmtPercent,
+            latestAnnotation: true,
+            latestAnnotationFormat: point => fmtPercent(point.value),
+            tooltip: (date, rows) => {
+              const point = rows[0];
+              if (key !== "deviation") return `<strong>${date}</strong>${label}：${fmtPercent(point.value)}`;
+              const rank = columns.percentile[dateIndex.get(date)];
+              return `<strong>${date}</strong>偏离度：${fmtPercent(point.value)}<br>五年分位：${optionalPercent(rank)}<br>收盘：${fmtNumber(point.close)}<br>MA60：${fmtNumber(point.ma60)}`;
+            }
+          });
+        }
+        strip.addEventListener("click", event => {
+          const button = event.target.closest("button");
+          if (button) draw(button.dataset.metric);
         });
+        draw("deviation");
       });
     }
 
     function renderMarginChart() {
       if (renderedTabs.has("margin")) return;
       renderedTabs.add("margin");
+      document.getElementById("marginRatioNote").innerHTML = fractionNote(
+        "沪深融资余额", "沪深流通市值",
+        "比率越高，融资余额相对市场规模越大，越低则越小。流通市值下降也会推高比率。", "× 100%"
+      );
 
       // Chart 1: 沪深市场融资余额
       renderLineChart({
@@ -828,7 +998,7 @@
   referenceLines: ratioTicks,
   series: [
     {
-      name: "融资余额/流通市值",
+      name: "融资余额占流通市值比例",
       color: "#cba258",
       points: ratioPoints
     }
@@ -840,6 +1010,11 @@
   latestText: (date, points) =>
     `${date} 占比 ${fmtPercent(points[0]?.value || 0)}`
         });
+      const market = payload.marketMetrics.market;
+      addMetricChart("marginPanel", market, "leveragePercentile", "融资杠杆率五年分位",
+        percentileNote("融资杠杆率", "杠杆率为融资余额占沪深流通市值的比例。越高表示杠杆率越接近五年高位，越低则越接近低位。"), fmtPercent, percentileAxis);
+      addMetricChart("marginPanel", market, "netFinancingRatio", "20日融资净增额占同期成交额比例",
+        fractionNote("当日融资余额 − 20个交易日前的融资余额", "近20个交易日沪深成交总额", "正值越大，融资净增占比越高。负值越低，融资净偿还占比越高。", "× 100%"), fmtPercent, { referenceLines: [0] });
     }
 
     function renderTurnoverChart() {
@@ -863,6 +1038,11 @@
         tooltip: (date, points) => `<strong>${date}</strong>成交金额：${fmtNumber(points[0]?.value || 0, 2)} 亿元<br>沪深300：${fmtNumber(points[1]?.value || 0, 2)}`,
         latestText: (date, points) => `${date}　成交金额 ${fmtNumber(points[0]?.value || 0, 2)} 亿元　沪深300 ${fmtNumber(points[1]?.value || 0, 2)}`
       });
+      const market = payload.marketMetrics.market;
+      addMetricChart("turnoverPanel", market, "intensity", "单日市场成交强度",
+        fractionNote("当日沪深成交金额", "当日沪深流通市值", "数值越高，交易越活跃，越低则越清淡。", "× 100%"));
+      addMetricChart("turnoverPanel", market, "multiple", "成交放大倍数",
+        fractionNote("沪深成交金额5日均值", "沪深成交金额60日均值", "高于1倍表示近期放量，低于1倍表示缩量。"), value => fmtNumber(value) + "倍", { referenceLines: [1] });
     }
 
     function renderTopStockTables() {
@@ -900,6 +1080,10 @@
     function renderTopConcentrationChart() {
       if (renderedTabs.has("topConcentration")) return;
       renderedTabs.add("topConcentration");
+      document.getElementById("topConcentrationNote").innerHTML = fractionNote(
+        "成交额前5%的沪深股票成交额合计", "全部有效沪深股票成交额合计",
+        "比例越高，交易越集中在少数股票，越低则越分散。", "× 100%"
+      );
       const points = (payload.topConcentration?.chart || [])
         .map(row => ({ date: row.date, value: Number(row.value) }))
         .filter(point => Number.isFinite(point.value));
@@ -926,8 +1110,8 @@
     }
 
     function renderShanghaiChiNextCloseSpreadChart() {
-      if (renderedTabs.has("shanghaiChiNextCloseSpread")) return;
-      renderedTabs.add("shanghaiChiNextCloseSpread");
+      addChartCard("stylePanel", "shanghaiChiNextCloseSpread", "上证指数与创业板指点差",
+        "上证指数收盘点位 − 创业板指收盘点位。正值越大，上证点位领先越多。负值越低，创业板点位领先越多。点差不代表涨跌幅之差。");
       const points = (payload.shanghaiChiNextCloseSpread || []).map(row => ({
         date: row.date,
         value: Number(row.value),
@@ -952,14 +1136,14 @@
     function renderTab(tabId) {
       if (tabId === "indexPanel") {
         renderIndexCharts();
+      } else if (tabId === "stylePanel") {
+        renderStyleCharts();
       } else if (tabId === "marginPanel") {
         renderMarginChart();
       } else if (tabId === "turnoverPanel") {
         renderTurnoverChart();
       } else if (tabId === "topConcentrationPanel") {
         renderTopConcentrationChart();
-      } else if (tabId === "shanghaiChiNextCloseSpreadPanel") {
-        renderShanghaiChiNextCloseSpreadChart();
       }
     }
 

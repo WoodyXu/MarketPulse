@@ -32,6 +32,7 @@ Current payload fields:
 - `generatedAt`
 - `startDate`
 - `indexDeviation`
+- `marketMetrics` (HTML only, excluded from Feishu projections and mini program sections)
 - `shanghaiChiNextCloseSpread` (HTML and Feishu; not exposed by the mini program section whitelist)
 - `turnover`
 - `margin`
@@ -40,6 +41,16 @@ Current payload fields:
 Default HTML output:
 
 - `security_market_pulse/index.html`
+
+### Rolling capital market indicators
+
+- `src/capital_market/metrics.py` computes price deviation, trailing high/low comparisons, style and market ratios. Windows use 250, 750 and 1250 sessions including the current close. Five-year percentiles use full-window average ranks, with no forward fill.
+- `indicators.load_index_charts()` reads valid close history once, aligns the style pair by date, and slices after calculation. Pre-start observations can supply MA60 values for the first displayed rows, including the shared Feishu series.
+- `marketMetrics` groups parallel date and value arrays under `indices`, `style` and `market`. Undefined ratios and incomplete windows serialize as null. The single-file dashboard uses these arrays for per-index view switching and additional turnover, financing and style charts. SQLite stores the original inputs only.
+
+### Dashboard metric descriptions
+
+The five-tab HTML dashboard renders all four style charts once under 市场风格跟踪. The spread retains its separate payload and tooltip with both closes. Chart cards show the formula and how to read the result. Each index selector updates its own live description and chart together.
 
 ### Capital market Feishu publishing
 
@@ -953,3 +964,7 @@ Step-by-step implementation plan. Steps 1 through 25 are complete as of 2026-06-
 ### `memory-bank/progress.md`
 
 Chronological progress log for completed implementation milestones and handoff notes for future developers.
+
+### Formula layout
+
+The dashboard uses `fractionNote` for stacked ratios and `percentileNote` for ranks over 1250 observations. The helpers receive template-owned text only. The trailing operation stays beside the bar, and the explanation moves below the formula on narrow screens. No external math renderer is required.

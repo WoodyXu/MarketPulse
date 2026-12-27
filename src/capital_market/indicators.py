@@ -4,6 +4,7 @@ import sqlite3
 import pandas as pd
 
 from config.index_code import index_dict
+from .metrics import chart_columns, index_position, price_metrics, style_metrics
 
 YUAN_PER_100M = 100_000_000
 HS300_NAME = "A股-沪深300"
@@ -11,40 +12,39 @@ SHANGHAI_INDEX_NAME = "A股-上证指数"
 CHINEXT_INDEX_NAME = "A股-创业板指"
 
 
-def load_index_chart_data(conn: sqlite3.Connection, start_date: str) -> list[dict]:
-    rows = conn.execute(
+def load_index_charts(conn: sqlite3.Connection, start_date: str) -> tuple[list[dict], dict, dict]:
+    """Warm up rolling windows before slicing to the requested display period."""
+    history = pd.read_sql_query(
         """
-        SELECT index_name, index_code, trade_date, close
+        SELECT index_name, trade_date, close
         FROM index_daily_data
-        WHERE trade_date >= ?
-          AND close IS NOT NULL
-          AND data_status = 'complete'
+        WHERE close > 0 AND data_status = 'complete'
         ORDER BY index_name, trade_date
         """,
-        (start_date,),
-    ).fetchall()
-    df = pd.DataFrame([dict(row) for row in rows])
-    if df.empty:
-        return []
-
+        conn, index_col="trade_date",
+    )
+    prices = {name: group["close"] for name, group in history.groupby("index_name")}
     output = []
-    order = {name: position for position, name in enumerate(index_dict)}
-    df = df.sort_values("index_name", key=lambda names: names.map(order), kind="stable")
-    for index_name, group in df.groupby("index_name", sort=False):
-        work = group.copy()
-        work["ma60"] = work["close"].rolling(window=60, min_periods=60).mean()
-        work["deviation"] = (work["close"] - work["ma60"]) / work["ma60"]
-        for _, row in work.dropna(subset=["deviation"]).iterrows():
-            output.append(
-                {
-                    "date": row["trade_date"],
-                    "series": index_name,
-                    "close": round(float(row["close"]), 4),
-                    "ma60": round(float(row["ma60"]), 4),
-                    "deviation": round(float(row["deviation"]), 6),
-                }
-            )
-    return output
+    positions = {}
+    for name in dict.fromkeys([*index_dict, *prices]):
+        if name not in prices:
+            continue
+        close = prices[name]
+        metrics = price_metrics(close)
+        positions[name] = chart_columns(index_position(close).join(metrics["percentile"]), start_date)
+        metrics["close"] = close
+        for row in metrics.loc[start_date:].dropna(subset=["deviation"]).itertuples():
+            output.append({
+                "date": row.Index,
+                "series": name,
+                "close": round(row.close, 4),
+                "ma60": round(row.ma60, 4),
+                "deviation": round(row.deviation, 6),
+            })
+
+    empty = pd.Series(dtype=float)
+    style = style_metrics(prices.get("A股-中证1000", empty), prices.get(HS300_NAME, empty))
+    return output, positions, chart_columns(style, start_date)
 
 
 def load_shanghai_chinext_close_spread_data(

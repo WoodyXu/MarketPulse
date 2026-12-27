@@ -129,7 +129,10 @@ class SecurityMarketPulseTest(unittest.TestCase):
                 self.assertTrue(output_path.exists())
                 html_text = output_path.read_text(encoding="utf-8")
                 self.assertIn("市场脉搏", html_text)
-                self.assertIn("老登小登差", html_text)
+                self.assertIn('data-tab="stylePanel" aria-selected="false">市场风格跟踪', html_text)
+                self.assertNotIn("shanghaiChiNextCloseSpreadPanel", html_text)
+                self.assertIn('addChartCard("stylePanel", "shanghaiChiNextCloseSpread"', html_text)
+                self.assertIn("点差不代表涨跌幅之差", html_text)
                 self.assertIn("上证指数-创业板指", html_text)
                 self.assertIn('renderShanghaiChiNextCloseSpreadChart()', html_text)
             finally:

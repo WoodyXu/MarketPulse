@@ -784,3 +784,19 @@
 
 - Removed the duplicate trading date from HTML index headers and preserved the final point's date and deviation. Added regression coverage for the header and annotation settings.
 - Rebuilt the local dashboard from its existing payload. Verified all 14 index cards in Chromium and ran the full test suite (76 passed).
+
+## 2026-12-27 - Price, turnover, financing and size-style indicators
+
+- Added five switchable views per index, a size-style tab and four turnover and financing charts. Calculations use existing local history and the dashboard keeps its offline single-file output.
+- Added tests for percentile ranks, rolling extremes, common sessions, missing inputs, window boundaries and HTML integration. All 81 tests passed.
+- Generated the local HTML with --skip-fetch and checked all 70 index selections and six tabs at 1440 and 390 px in Chromium. Independently checked latest metrics against SQLite. No remote sync was run.
+
+## 2026-12-27 - 市场风格跟踪 and chart descriptions
+
+- Merged the size-style and Shanghai–ChiNext spread views into one tab. Added formula and interpretation notes to each card, including descriptions that follow each index selection.
+- Rebuilt offline and verified all 81 tests. Chromium checks at 1440 and 390 px covered five tabs, repeated style visits, and five distinct descriptions per index.
+
+## 2026-12-27 - Stacked dashboard fractions
+
+- Updated 14 ratio and percentile formulas across five tabs. Kept the calculation layer unchanged.
+- Regenerated offline. All 81 tests passed. Chromium verified numerator order, fraction bars and horizontal bounds at widths of 320, 390 and 1440 px.
