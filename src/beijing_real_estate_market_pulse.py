@@ -997,10 +997,11 @@ HTML_TEMPLATE = """<!doctype html>
         opacity: 0
       });
       svg.appendChild(hoverLine);
+      // Extend the hit area past both ends, even when several dates share a pixel.
       const overlay = make("rect", {
-        x: margin.left,
+        x: margin.left - 8,
         y: margin.top,
-        width: plotW,
+        width: plotW + 16,
         height: plotH,
         fill: "transparent"
       });
@@ -1017,8 +1018,13 @@ HTML_TEMPLATE = """<!doctype html>
 
       overlay.addEventListener("mousemove", event => {
         const rect = svg.getBoundingClientRect();
-        const mouseX = event.clientX - rect.left;
-        const xValue = xMin + (Math.min(Math.max(mouseX, margin.left), width - margin.right) - margin.left) / plotW * (xMax - xMin);
+        const transform = svg.getScreenCTM();
+        const mouseX = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse()).x;
+        const edge = 1 / transform.a;
+        const fraction = mouseX <= margin.left + edge ? 0
+          : mouseX >= margin.left + plotW - edge ? 1
+          : (mouseX - margin.left) / plotW;
+        const xValue = xMin + fraction * (xMax - xMin);
         let nearestIndex = 0;
         let nearestDistance = Infinity;
         xTimes.forEach((item, index) => {
@@ -1034,7 +1040,9 @@ HTML_TEMPLATE = """<!doctype html>
         setAttrs(hoverLine, { x1: x, x2: x, opacity: 1 });
         tooltip.innerHTML = options.tooltip(points[0]?.label || key, points);
         tooltip.style.display = "block";
-        const left = Math.min(Math.max(x + 16, 12), width - 300);
+        const cursor = event.clientX - rect.left;
+        const left = cursor + 16 + tooltip.offsetWidth <= rect.width
+          ? cursor + 16 : Math.max(0, cursor - tooltip.offsetWidth - 16);
         tooltip.style.left = `${left}px`;
         tooltip.style.top = `${Math.max(12, event.clientY - rect.top - 24)}px`;
       });

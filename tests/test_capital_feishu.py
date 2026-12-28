@@ -8,7 +8,7 @@ from src import security_market_pulse as capital
 from src.capital_market.feishu import Base, changes
 from src.capital_market.feishu_setup import add_index_fields, provision
 from src.capital_market.feishu_tables import (
-    CONCENTRATION, DATE, INDICES, MARKET, RATIO, SPREAD, TURNOVER,
+    CHINA_10Y_YIELD, CONCENTRATION, DATE, HS300_PE_TTM, INDICES, MARKET, RATIO, SPREAD, TURNOVER,
     field_schema, project_tables, table_columns,
 )
 from tests.test_payload_contract import seed_ashare_rows, seed_index_rows
@@ -35,6 +35,37 @@ class CapitalFeishuTest(unittest.TestCase):
             self.assertEqual(first["沪深300收盘"], 3000)
             self.assertNotIn("沪深300MA60", first)
             self.assertEqual(tables[INDICES]["2024-02-29"]["沪深300MA60"], 3029.5)
+
+    def test_daily_pe_and_bond_yield_are_independent_and_use_percentage_points(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            conn = capital.init_db(str(Path(tmpdir) / "market.sqlite"))
+            self.addCleanup(conn.close)
+            seed_index_rows(conn)
+            conn.executemany("INSERT INTO equity_premium_daily VALUES (?, ?, ?)", [
+                ("2024-01-01", 12.66, 1.5456),
+                ("2024-01-02", None, 1.5497),
+                ("2024-01-03", 12.65, None),
+            ])
+            payload = capital.build_dashboard_payload(conn, "2024-01-01", offline=True)
+            tables = project_tables(conn, payload)
+            rows = tables[MARKET]
+            self.assertEqual(rows["2024-01-01"][CHINA_10Y_YIELD], 1.5456)
+            self.assertEqual(rows["2024-01-01"][HS300_PE_TTM], 12.66)
+            self.assertNotIn(HS300_PE_TTM, rows["2024-01-02"])
+            self.assertNotIn(CHINA_10Y_YIELD, rows["2024-01-03"])
+            self.assertNotIn(HS300_PE_TTM, tables[INDICES]["2024-01-01"])
+            self.assertEqual(field_schema(CHINA_10Y_YIELD)["style"], {"type": "plain", "precision": 4})
+
+    def test_setup_extends_market_with_only_two_valuation_fields(self):
+        base = Base("test")
+        columns = table_columns()[MARKET]
+        fields = [field_schema(name) for name in columns]
+        with patch.object(base, "call", side_effect=[
+            {"tables": [{"name": MARKET}]}, {"fields": fields[:-2]}, {}, {},
+        ]) as request:
+            provision(base, {MARKET: columns})
+        self.assertEqual([call.kwargs["body"] for call in request.call_args_list[2:]],
+                         [field_schema(HS300_PE_TTM), field_schema(CHINA_10Y_YIELD)])
 
     def test_merge_ignores_rounding_preserves_blanks_and_repairs_changes(self):
         local = {"2026-12-23": {"市值": 30098074551286.5, RATIO: None, SPREAD: 0},

@@ -38,6 +38,21 @@ def check_series(page, key, names):
         assert chart.locator(".axis line").count() == 3
 
 
+def check_hover_edges(page, key, dates):
+    chart = page.locator(f"#{key}Chart")
+    overlay = chart.locator("rect")
+    for shrink in (0, 15):
+        chart.evaluate("(node, px) => node.style.width = 'calc(100% - ' + px + 'px)'", shrink)
+        overlay.scroll_into_view_if_needed()
+        box = overlay.bounding_box()
+        for offset, date in [(1, dates[0]), (box["width"] - 1, dates[-1])]:
+            page.mouse.move(box["x"] + offset, box["y"] + box["height"] / 2)
+            tooltip = chart.locator(".tooltip strong")
+            assert tooltip.is_visible(), key
+            assert tooltip.inner_text() == date, (key, tooltip.inner_text(), date)
+    chart.evaluate("node => node.style.removeProperty('width')")
+
+
 def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -47,12 +62,22 @@ def main():
             page.on("pageerror", lambda error: errors.append(error))
             page.route("https://**", lambda route: route.abort())
             page.goto(DASHBOARD.as_uri())
+            page.locator('[data-tab="premiumPanel"]').click()
+            for key in ("premium", "premiumRank"):
+                dates = page.evaluate("""key => {
+                    const data = payload.marketMetrics.equityPremium;
+                    return data.date.filter((_, i) => Number.isFinite(data[key][i]));
+                }""", key)
+                check_hover_edges(page, key, dates)
+            assert "有效样本" in page.locator("#premiumChart .tooltip").text_content()
+            assert "日频" in page.locator("#premiumPanel").inner_text()
             page.locator('[data-tab="macroPanel"]').click()
             check_series(page, "prices", ["CPI", "PPI"])
             page.locator("#pricesLegend button").last.click()
             check_series(page, "pmi", ["综合 PMI", "制造业 PMI", "非制造业 PMI"])
             check_series(page, "finance", ["社融存量", "M2", "M1", "剪刀差"])
             page.locator('[data-tab="turnoverPanel"]').click()
+            check_hover_edges(page, "turnover", page.evaluate("payload.turnover.map(row => row.date)"))
             check_series(page, "turnover", ["成交金额", "沪深300"])
             page.locator('[data-tab="macroPanel"]').click()
             assert page.locator("#pricesLegend button").last.get_attribute("aria-pressed") == "true"

@@ -33,7 +33,7 @@ Current payload fields:
 - `startDate`
 - `indexDeviation`
 - `macroMonthly` (HTML and Feishu, excluded from the mini program whitelist)
-- `marketMetrics` (HTML only, excluded from Feishu projections and mini program sections)
+- `marketMetrics` (only equityPremium.peTtm and equityPremium.bondYield are also projected to Feishu, excluded from mini program sections)
 - `shanghaiChiNextCloseSpread` (HTML and Feishu; not exposed by the mini program section whitelist)
 - `turnover`
 - `margin`
@@ -49,9 +49,15 @@ Default HTML output:
 - `indicators.load_index_charts()` reads valid close history once, aligns the style pair by date, and slices after calculation. Pre-start observations can supply MA60 values for the first displayed rows, including the shared Feishu series.
 - `marketMetrics` groups parallel date and value arrays under `indices`, `style` and `market`. Undefined ratios and incomplete windows serialize as null. The single-file dashboard uses these arrays for per-index view switching and additional turnover, financing and style charts. SQLite stores the original inputs only.
 
-### Dashboard metric descriptions
+### Equity risk premium
 
-The six-tab HTML dashboard renders all four style charts once under 市场风格跟踪. The spread retains its separate payload and tooltip with both closes. Chart cards show the formula and how to read the result. Each index selector updates its own live description and chart together.
+The regular capital update stores Legulegu CSI 300 trailing PE and Eastmoney Chinese ten-year sovereign yields (percentage units) independently in `equity_premium_daily`. Both use the provider date checked against completed CSI 300 sessions. A stale source logs a warning. The optional `--import-erp-csv` validates a local Legulegu archive before inserting missing PE values only. It supports offline builds and rejects read-only preview or macro-only mode.
+
+The HTML-only `marketMetrics.equityPremium` series uses a left join from CSI 300 sessions. Missing pairs break paths and isolated values have markers. The ten-year percentile ranks same-day ERP in a fixed 2,500-session window with at least 2,250 valid pairs, averaging ties. The result includes sample counts. Calculations precede display slicing. Legacy read-only databases without the input table show empty charts.
+
+### HTML hover coordinates
+
+Both static dashboards convert client coordinates to SVG units with the inverse screen transform. The transparent overlay extends eight SVG units beyond the plot on either side. A one-screen-pixel tolerance selects the first and last visible observations even on dense or scaled charts.
 
 ### HTML series selection
 
@@ -69,6 +75,7 @@ The capital dashboard creates one legend per chart in `renderLineChart`. With mu
 - The CLI uses stock_names.py for local cached Top 5 labels. --preview-feishu opens SQLite read-only. --sync-feishu publishes after rendering HTML. Both switches use data/feishu.json, excluded from Git.
 - feishu_tables.py maps SQLite inputs and the same calculated chart series to 沪深每日数据 and 指数每日数据. The latter pivots 14 series by date to preserve distinct exchange calendars. Raw OHLCV history remains local.
 - feishu.py uses the current lark-cli user, validates field types, pages through records and compares non-null fields by trading date. It rejects duplicate dates, tolerates numeric rounding at 1e-14 relative precision, and writes batches of up to 200. There is no reverse sync or deletion. Run one writer at a time.
+- 沪深每日数据 takes only PE TTM and China ten-year sovereign yield from marketMetrics.equityPremium. The two values are independent. The yield is converted from a ratio to a four-decimal percentage number as indicated by the column name. Missing inputs never clear remote cells. Setup adds these two columns to an existing compatible market table.
 - feishu_setup.py creates missing data tables, adds missing numeric index fields to an existing date-keyed table and checks field names. Feishu only stores data. Neither setup nor scheduled synchronization manages dashboards. Local HTML rendering remains independent.
 - Feishu is independent of WeChat staging and the separately maintained Beijing property Base.
 

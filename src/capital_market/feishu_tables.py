@@ -14,6 +14,9 @@ RATIO = "融资余额占流通市值"
 CONCENTRATION = "前5%成交集中度"
 SPREAD = "上证指数－创业板指"
 HS300 = "沪深300收盘"
+HS300_PE_TTM = "沪深300 PE（TTM）"
+CHINA_10Y_YIELD = "中国十年期国债收益率（%）"
+VALUATION_FIELDS = {HS300_PE_TTM: "peTtm", CHINA_10Y_YIELD: "bondYield"}
 STOCKS = "成交额前五（代码、元、涨跌幅%）"
 SOURCE_FIELDS = {
     "沪市成交额（元）": "sse_amount_yuan",
@@ -30,7 +33,7 @@ def index_label(series):
 
 
 def table_columns():
-    market = [DATE, TURNOVER, HS300, MARGIN, RATIO, CONCENTRATION, SPREAD, *SOURCE_FIELDS]
+    market = [DATE, TURNOVER, HS300, MARGIN, RATIO, CONCENTRATION, SPREAD, *SOURCE_FIELDS, *VALUATION_FIELDS]
     indices = [DATE]
     for series in index_dict:
         indices.extend(index_label(series) + suffix for suffix in ("收盘", "MA60", "偏离度"))
@@ -42,6 +45,9 @@ def field_schema(name):
         return {"name": name, "type": "datetime", "style": {"format": "yyyy-MM-dd"}}
     if name == STOCKS:
         return {"name": name, "type": "text"}
+    # Feishu percentage style only supports 0 or 2 decimals. Store percentage points.
+    if name == CHINA_10Y_YIELD:
+        return {"name": name, "type": "number", "style": {"type": "plain", "precision": 4}}
     percentage = name in (RATIO, CONCENTRATION) or name.endswith("偏离度")
     return {
         "name": name, "type": "number",
@@ -69,6 +75,13 @@ def project_tables(conn: sqlite3.Connection, payload: dict) -> dict:
             market.setdefault(point["date"], {}).update(
                 {key: point[field] for key, field in fields.items()}
             )
+
+    valuation = payload["marketMetrics"]["equityPremium"]
+    for index, day in enumerate(valuation["date"]):
+        for column, key in VALUATION_FIELDS.items():
+            value = valuation[key][index]
+            if value is not None:
+                market.setdefault(day, {})[column] = round(value * 100, 4) if column == CHINA_10Y_YIELD else value
 
     indices = {}
     for trade_date, series, close in conn.execute(

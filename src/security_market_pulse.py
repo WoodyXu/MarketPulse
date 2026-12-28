@@ -12,6 +12,7 @@ if project_root_text in sys.path:
 sys.path.insert(0, project_root_text)
 
 from config.consts import START_DATE  # noqa: E402
+from src.capital_market.equity_premium import import_equity_pe, load_equity_premium, update_equity_premium
 from src.capital_market.indicators import (
     load_index_charts,
     load_margin_chart_data,
@@ -57,10 +58,14 @@ def parse_args():
     parser.add_argument("--output-name", default="index.html", help="网页文件名")
     parser.add_argument("--skip-fetch", action="store_true", help="跳过网络抓取，只用本地缓存生成网页")
     parser.add_argument("--macro-only", action="store_true", help="仅更新和同步宏观数据，网页仍包含全部指标")
+    parser.add_argument("--import-erp-csv", help="用已核验的乐咕乐股日频 CSV 补齐沪深300历史市盈率")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--sync-feishu", action="store_true", help="生成网页后同步资本市场到飞书")
     group.add_argument("--preview-feishu", action="store_true", help="只比对飞书差异，跳过行情更新")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.import_erp_csv and (args.preview_feishu or args.macro_only):
+        parser.error("--import-erp-csv 不支持只读预览或仅更新宏观数据")
+    return args
 
 
 def setup_logging():
@@ -81,6 +86,7 @@ def build_dashboard_payload(conn: sqlite3.Connection, start_date: str, *, offlin
         "marketMetrics": {
             "indices": positions,
             "style": style,
+            "equityPremium": load_equity_premium(conn, start_date),
             "market": load_market_metrics(conn, start_date),
         },
         "shanghaiChiNextCloseSpread": load_shanghai_chinext_close_spread_data(conn, start_date),
@@ -112,6 +118,10 @@ def main():
             update_top_concentration(conn, args.start_date)
             update_margin_balance(conn)
             update_index_daily_data(conn)
+            update_equity_premium(conn)
+        if args.import_erp_csv:
+            count = import_equity_pe(conn, resolve_project_path(args.import_erp_csv))
+            logging.info("沪深300日频 PE 回填 %s 条", count)
         payload = build_dashboard_payload(conn, args.start_date, offline=True)
         if not args.preview_feishu:
             apply_stock_names(

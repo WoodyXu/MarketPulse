@@ -396,6 +396,7 @@
     <nav class="tabs" aria-label="图表分类">
       <button class="tab-button" type="button" data-tab="indexPanel" aria-selected="true">主流指数跟踪</button>
       <button class="tab-button" type="button" data-tab="stylePanel" aria-selected="false">市场风格跟踪</button>
+      <button class="tab-button" type="button" data-tab="premiumPanel" aria-selected="false">股权风险溢价</button>
       <button class="tab-button" type="button" data-tab="marginPanel" aria-selected="false">融资余额与流通市值占比</button>
       <button class="tab-button" type="button" data-tab="turnoverPanel" aria-selected="false">沪深成交金额</button>
       <button class="tab-button" type="button" data-tab="topConcentrationPanel" aria-selected="false">沪深成交集中度</button>
@@ -406,6 +407,7 @@
 
     <div class="tab-panel" id="macroPanel"></div>
     <div class="tab-panel" id="stylePanel"></div>
+    <div class="tab-panel" id="premiumPanel"></div>
 
     <div class="tab-panel" id="marginPanel">
       <div class="chart-card">
@@ -779,13 +781,13 @@
 
       rawSeries.forEach(series => {
         const scaleY = series.axis === "right" ? yRight : yLeft;
-        if (series.points.length === 1) {
-          const point = series.points[0];
-          svg.appendChild(make("circle", { cx: xScale(parseDate(point.date).getTime()),
-            cy: scaleY(point.value), r: 4, fill: series.color }));
-        }
         const d = series.points.map((point, pointIndex) => {
           const command = pointIndex === 0 || point.breakBefore ? "M" : "L";
+          const next = series.points[pointIndex + 1];
+          if (command === "M" && (!next || next.breakBefore)) {
+            svg.appendChild(make("circle", { cx: xScale(parseDate(point.date).getTime()),
+              cy: clampY(scaleY(point.value)), r: series.points.length === 1 ? 4 : 2.5, fill: series.color }));
+          }
           return `${command}${xScale(parseDate(point.date).getTime()).toFixed(2)},${clampY(scaleY(Number(point.value))).toFixed(2)}`;
         }).join(" ");
         svg.appendChild(make("path", {
@@ -823,10 +825,11 @@
         opacity: 0
       });
       svg.appendChild(hoverLine);
+      // Extend the hit area past both ends, even when several dates share a pixel.
       const overlay = make("rect", {
-        x: margin.left,
+        x: margin.left - 8,
         y: margin.top,
-        width: plotW,
+        width: plotW + 16,
         height: plotH,
         fill: "transparent"
       });
@@ -842,8 +845,13 @@
 
       overlay.addEventListener("mousemove", event => {
         const rect = svg.getBoundingClientRect();
-        const mouseX = event.clientX - rect.left;
-        const time = xMin + (Math.min(Math.max(mouseX, margin.left), width - margin.right) - margin.left) / plotW * (xMax - xMin);
+        const transform = svg.getScreenCTM();
+        const mouseX = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse()).x;
+        const edge = 1 / transform.a;
+        const fraction = mouseX <= margin.left + edge ? 0
+          : mouseX >= margin.left + plotW - edge ? 1
+          : (mouseX - margin.left) / plotW;
+        const time = xMin + fraction * (xMax - xMin);
         let nearestIndex = 0;
         let nearestDistance = Infinity;
         dateTimes.forEach((item, index) => {
@@ -858,7 +866,9 @@
         setAttrs(hoverLine, { x1: x, x2: x, opacity: 1 });
         tooltip.innerHTML = options.tooltip(date, byDate.get(date));
         tooltip.style.display = "block";
-        const left = Math.min(Math.max(x + 16, 12), width - 300);
+        const cursor = event.clientX - rect.left;
+        const left = cursor + 16 + tooltip.offsetWidth <= rect.width
+          ? cursor + 16 : Math.max(0, cursor - tooltip.offsetWidth - 16);
         tooltip.style.left = `${left}px`;
         tooltip.style.top = `${Math.max(12, event.clientY - rect.top - 24)}px`;
       });
@@ -941,6 +951,32 @@
         latestText: (date, points) => `${date}　${format(points[0].value)}`,
         ...axis
       });
+    }
+
+    function renderEquityPremium() {
+      if (renderedTabs.has("premium")) return;
+      renderedTabs.add("premium");
+      const data = payload.marketMetrics.equityPremium;
+      const missing = data.date.filter((_, i) => !Number.isFinite(data.premium[i])).length;
+      const coverage = missing ? `所选区间缺 ${missing} 个交易日，缺口断线显示。` : "";
+      addMetricChart("premiumPanel", data, "premium", "沪深300 股权风险溢价（日频）",
+        fractionNote("1", "沪深300 市盈率（TTM）",
+          `按沪深300交易日匹配同日数据。${coverage}利差越高，股票盈利收益率相对国债越高。`,
+          "− 中国10年期国债收益率"), fmtPercent, {
+          tooltip: (date, points) => {
+            const i = data.date.indexOf(date);
+            return `<strong>${date}</strong>股权风险溢价：${fmtPercent(points[0].value)}<br>
+              沪深300 PE（TTM）：${fmtNumber(data.peTtm[i])} 倍<br>
+              盈利收益率：${fmtPercent(data.earningsYield[i])}<br>
+              10年期国债收益率：${fmtPercent(data.bondYield[i])}<br>
+              十年分位：${optionalPercent(data.premiumRank[i])}
+              ${Number.isFinite(data.sampleCount[i]) ? "<br>有效样本：" + data.sampleCount[i] + " / 2500" : ""}`;
+          }
+        });
+      addMetricChart("premiumPanel", data, "premiumRank", "股权风险溢价十年分位",
+        fractionNote("当日溢价在近2500个交易日的升序排名", "窗口内有效样本数",
+          "分位越高，股债利差越接近十年高位。历史不足2500个交易日或有效样本少于2250个时留空。", "× 100%"),
+        fmtPercent, percentileAxis);
     }
 
     function renderStyleCharts() {
@@ -1290,6 +1326,8 @@
         renderIndexCharts();
       } else if (tabId === "stylePanel") {
         renderStyleCharts();
+      } else if (tabId === "premiumPanel") {
+        renderEquityPremium();
       } else if (tabId === "marginPanel") {
         renderMarginChart();
       } else if (tabId === "turnoverPanel") {

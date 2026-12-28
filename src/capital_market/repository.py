@@ -65,6 +65,13 @@ def init_db(db_path: str) -> sqlite3.Connection:
         )
         """
     )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS equity_premium_daily (
+            trade_date TEXT PRIMARY KEY,
+            hs300_pe_ttm REAL,
+            china_10y_yield_pct REAL
+        )"""
+    )
     init_macro(conn)
     conn.commit()
     return conn

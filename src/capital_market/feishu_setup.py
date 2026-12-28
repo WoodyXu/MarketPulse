@@ -3,7 +3,7 @@
 import json
 
 from .feishu import Base, encode
-from .feishu_tables import DATE, INDICES, field_schema, monthly_columns, table_columns
+from .feishu_tables import DATE, INDICES, MARKET, VALUATION_FIELDS, field_schema, monthly_columns, table_columns
 from .paths import resolve_project_path
 
 
@@ -30,7 +30,16 @@ def provision(base: Base, schemas=None) -> None:
         elif table == INDICES:
             add_index_fields(base)
         actual = base.call("field-list", "--table-id", table)["fields"]
-        missing = set(columns) - {field["name"] for field in actual}
+        types = {field["name"]: field["type"] for field in actual}
+        missing = set(columns) - types.keys()
+        if table == MARKET and missing.issubset(VALUATION_FIELDS):
+            for name in columns:
+                if name in types and types[name] != field_schema(name)["type"]:
+                    raise ValueError(f"{table} 字段类型不匹配：{name}")
+            for name in VALUATION_FIELDS:
+                if name in missing:
+                    base.call("field-create", "--table-id", table, body=field_schema(name))
+                    missing.remove(name)
         if missing:
             raise ValueError(f"{table} 缺少字段：{'、'.join(sorted(missing))}")
 
